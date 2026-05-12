@@ -31,6 +31,7 @@
     "@ng-bootstrap/ng-bootstrap": "19.0.1",
     "@popperjs/core": "^2.11.8",
     "@primeuix/themes": "^1.2.5",
+    "@dagrejs/dagre": "1.1.8",
     "ag-grid-angular": "^34.3.1",
     "ag-grid-community": "^34.3.1",
     "bootstrap": "^5.3.6",
