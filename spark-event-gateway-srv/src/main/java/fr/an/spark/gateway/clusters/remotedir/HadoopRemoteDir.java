@@ -89,7 +89,7 @@ public class HadoopRemoteDir extends AbstractRemoteDir {
     }
 
     @Override
-    public AbstractRemoteDir child(String childDirName) {
+    public HadoopRemoteDir child(String childDirName) {
         return new HadoopRemoteDir(fileSystem, new Path(hadoopPath, childDirName));
     }
 

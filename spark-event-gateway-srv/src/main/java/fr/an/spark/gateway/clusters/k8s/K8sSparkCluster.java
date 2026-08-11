@@ -1,10 +1,11 @@
 package fr.an.spark.gateway.clusters.k8s;
 
+import com.azure.identity.DefaultAzureCredentialBuilder;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
+import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
-import fr.an.spark.gateway.clusters.remotedir.RemoteDirSparkClusterApp;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
@@ -19,11 +20,12 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * SparkCluster reading Spark event logs from a history dir (typically hdfs://, s3a://, ...)
+ * SparkCluster reading Spark event logs from a history dir (typically hdfs://, s3a://, abfss://, ...)
  * shared by Spark applications running on a Kubernetes cluster. The fabric8 {@link KubernetesClient}
  * is kept for cluster/pod metadata (ex: future use, checking running drivers), while the event
  * log files themselves are read through the generic {@link AbstractRemoteDir} abstraction
- * (here backed by Hadoop's FileSystem, see {@link HadoopRemoteDir}).
+ * (backed by {@link HadoopRemoteDir} for hdfs://, s3a://, ..., or an Azure Data Lake Storage
+ * Gen2 implementation for abfs://, abfss://).
  */
 @Slf4j
 public class K8sSparkCluster extends SparkCluster {
@@ -47,7 +49,34 @@ public class K8sSparkCluster extends SparkCluster {
 
         String eventLogDirUri = Objects.requireNonNull(src.getEventLogDirUri(),
                 "eventLogDirUri is required for Spark Cluster type SparkEventLogDir_K8s: " + clusterName);
-        this.eventLogDir = HadoopRemoteDir.create(eventLogDirUri, new Configuration());
+        this.eventLogDir = createEventLogDir(eventLogDirUri, src);
+    }
+
+    protected static AbstractRemoteDir createEventLogDir(String eventLogDirUri, SparkClusterConfProperties src) {
+        if (eventLogDirUri.startsWith("abfs://") || eventLogDirUri.startsWith("abfss://")) {
+            String accountUrl = Objects.requireNonNull(src.getAdlsAccountUrl(),
+                    "adlsAccountUrl is required for eventLogDirUri scheme abfs(s)://: " + eventLogDirUri);
+            String fileSystemName = Objects.requireNonNull(src.getAdlsFileSystemName(),
+                    "adlsFileSystemName is required for eventLogDirUri scheme abfs(s)://: " + eventLogDirUri);
+            String dirPath = extractAdlsDirPath(eventLogDirUri);
+            var credential = new DefaultAzureCredentialBuilder().build();
+            return AdlsGen2RemoteDir.create(accountUrl, fileSystemName, dirPath, credential);
+        }
+        // default: delegate to Hadoop FileSystem (hdfs://, s3a://, ...)
+        return HadoopRemoteDir.create(eventLogDirUri, new Configuration());
+    }
+
+    private static String extractAdlsDirPath(String eventLogDirUri) {
+        // ex: abfss://<filesystem>@<account>.dfs.core.windows.net/some/dir -> "some/dir"
+        int idx = eventLogDirUri.indexOf(".dfs.core.windows.net");
+        if (idx < 0) {
+            return "";
+        }
+        int pathStart = eventLogDirUri.indexOf('/', idx);
+        if (pathStart < 0 || pathStart + 1 >= eventLogDirUri.length()) {
+            return "";
+        }
+        return eventLogDirUri.substring(pathStart + 1);
     }
 
     protected static KubernetesClient createKubernetesClient(SparkClusterConfProperties src) {
@@ -72,7 +101,7 @@ public class K8sSparkCluster extends SparkCluster {
                 for (String sparkAppName : appDirNames) {
                     remainAppNames.remove(sparkAppName);
                     var app = _cachedApps.computeIfAbsent(sparkAppName,
-                            k -> new RemoteDirSparkClusterApp(this, sparkAppName, eventLogDir.child(sparkAppName)));
+                            k -> new K8sSparkClusterApp(this, sparkAppName, eventLogDir.child(sparkAppName)));
                     app.toAppSummaryDTO(); // eager load
                 }
 

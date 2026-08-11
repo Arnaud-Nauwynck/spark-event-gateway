@@ -28,6 +28,10 @@ public class SparkEventAppConfigurationProperties {
         protected String k8sNamespace;
         protected String k8sContext;
         protected String eventLogDirUri;
+
+        // for eventLogDirUri scheme abfs:// / abfss:// (Azure Data Lake Storage Gen2)
+        protected String adlsAccountUrl;
+        protected String adlsFileSystemName;
     }
 
 }
