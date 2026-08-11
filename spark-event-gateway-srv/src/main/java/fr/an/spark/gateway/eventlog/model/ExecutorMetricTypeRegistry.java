@@ -27,7 +27,7 @@ public class ExecutorMetricTypeRegistry {
 
     static {
         int numberOfMetrics = 0;
-        val metricToOffsetMap = new LinkedHashMap<String, Integer>();
+        var metricToOffsetMap = new LinkedHashMap<String, Integer>();
         for (ExecutorMetricType m : METRIC_GETTERS) {
             List<String> names = m.names();
             for (int idx = 0; idx < names.size(); idx++) {

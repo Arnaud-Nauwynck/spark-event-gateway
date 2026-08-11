@@ -85,7 +85,7 @@ public class RDDTracker {
         public long diskUsed() { return value.diskUsed; }
 
         public void update(Collection<String> executors, long memoryUsed, long diskUsed) {
-            val level = new StorageLevel(diskUsed > 0, memoryUsed > 0, rddLevel.useOffHeap,
+            var level = new StorageLevel(diskUsed > 0, memoryUsed > 0, rddLevel.useOffHeap,
                     memoryUsed() > 0 && rddLevel.deserialized, executors.size());
             this.value = new RDDPartitionInfoDTO(
                     blockName,

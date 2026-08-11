@@ -4,53 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Project Does
 
-Spark Event Gateway is a web app for analyzing Apache Spark event logs. The Spring Boot backend reads Spark event log files from a local directory, parses them, and exposes REST APIs. The Angular frontend visualizes clusters, apps, jobs, stages, SQL executions, and query plans.
+Spark Event Gateway is a web app for analyzing Apache Spark event logs. 
+The Spring Boot backend reads Spark event log files from clusters(ex: a local directory, or remote) 
+parses them, and exposes REST APIs. 
 
-## Build & Run
+The Angular frontend visualizes clusters, apps, jobs, stages, SQL executions, and query plans.
 
-### Backend (Java 22 + Maven)
-
-```bash
-cd spark-event-gateway-srv
-mvn clean package
-mvn spring-boot:run        # runs on http://localhost:8080
-```
-
-IDE run config: `.run/SparkGatewayAppMain.run.xml` with VM options `-Xmx2g --add-opens java.base/java.lang=ALL-UNNAMED`
-
-### Frontend (Angular + pnpm)
-
-```bash
-cd spark-event-ui
-pnpm install
-pnpm start                 # runs on http://localhost:4200, proxies API to :8080
-pnpm build                 # production build
-pnpm test                  # Karma + Jasmine
-```
-
-### Regenerate Angular REST client from OpenAPI
-
-```bash
-# 1. Start backend on :8080
-# 2. From spark-event-gateway-srv/:
-mvn -Pgen-swagger package
-cp -rf target/gen/angular/* ../spark-event-ui/src/app/rest/
-```
-
-### Local configuration
-
-Edit `spark-event-gateway-srv/config/application.yaml` to point to your Spark event log directories:
-
-```yaml
-app:
-  sparkClusters:
-    - name: local
-      type: SparkEventLogDir_Local
-      sourceLocalDir: '/path/to/spark-events'
-      destSummaryLocalDir: '/path/to/spark-events'
-```
-
-## Architecture
 
 ### Backend (`spark-event-gateway-srv/`)
 
@@ -107,10 +66,5 @@ From `spark-event-ui/.claude/CLAUDE.md`:
 - **Standalone components only** — no NgModules; do NOT set `standalone: true` (it is the default)
 - **Signals** for component state; `computed()` for derived values; never use `mutate()` — use `update()` or `set()`
 - **`input()` / `output()` functions**, not `@Input`/`@Output` decorators
-- **`changeDetection: ChangeDetectionStrategy.OnPush`** on every component
 - **Native control flow** — `@if`, `@for`, `@switch` instead of `*ngIf`, `*ngFor`
-- **`class` bindings** instead of `ngClass`; **`style` bindings** instead of `ngStyle`
 - **`inject()`** instead of constructor injection
-- Services use `providedIn: 'root'`
-- Reactive forms over template-driven forms
-- `NgOptimizedImage` for static images (not for base64 inline images)

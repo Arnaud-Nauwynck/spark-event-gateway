@@ -38,7 +38,7 @@ public class TaskTracker {
 
     public void updateMetrics(TaskMetrics metrics) {
         metricTimeSeries.add(metrics);
-//            val newMetrics = createMetrics(
+//            var newMetrics = createMetrics(
 //                    metrics.executorDeserializeTime,
 //                    metrics.executorDeserializeCpuTime,
 //                    metrics.executorRunTime,

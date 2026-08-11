@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__javalens__load_project",
+      "mcp__javalens__find_references",
+      "mcp__javalens__get_diagnostics",
+      "Bash(mvn -q -o compile)",
+      "Bash(java -version)",
+      "Bash(mvn -version)"
+    ]
+  }
+}

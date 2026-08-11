@@ -357,7 +357,7 @@ export class TasksTimelineCanvasComponent
       this.rects = [];
       return;
     }
-    // Determine lanes: greedy interval packing
+    // Determine lanes: greedy intervar packing
     // If tasks provide task.lane, use that (clamped), else auto pack.
 
     this.minStartTime = this.timelineTasks.reduce((prev, t) => Math.min(prev, t.start), Number.POSITIVE_INFINITY);
@@ -418,10 +418,10 @@ export class TasksTimelineCanvasComponent
           } else {
             // all lanes occupied — choose the lane with the smallest end (will overlap)
             let minIdx = 0;
-            let minVal = laneEnds[0];
+            let minvar = laneEnds[0];
             for (let k = 1; k < laneEnds.length; k++) {
               if (laneEnds[k] < minVal) {
-                minVal = laneEnds[k];
+                minvar = laneEnds[k];
                 minIdx = k;
               }
             }

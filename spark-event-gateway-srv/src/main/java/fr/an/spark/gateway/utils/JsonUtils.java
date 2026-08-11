@@ -13,11 +13,11 @@ public class JsonUtils {
     public static final ObjectMapper jsonReader = createJsonReader();
 
     private static ObjectMapper createJsonMapper() {
-        val res = new ObjectMapper();
+        var res = new ObjectMapper();
         return res;
     }
     private static ObjectMapper createJsonReader() {
-        val res = new ObjectMapper();
+        var res = new ObjectMapper();
         // res.enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES); // strict json !!
         return res;
     }

@@ -13,7 +13,8 @@ public class SparkEventAppConfigurationProperties {
     protected List<SparkClusterConfProperties> sparkClusters;
 
     public enum SparkClusterType {
-        SparkEventLogDir_Local
+        SparkEventLogDir_Local,
+        SparkEventLogDir_K8s
     }
 
     @Data
@@ -22,6 +23,11 @@ public class SparkEventAppConfigurationProperties {
         protected SparkClusterType type;
         protected String sourceLocalDir;
         protected String destSummaryLocalDir;
+
+        // for type=SparkEventLogDir_K8s
+        protected String k8sNamespace;
+        protected String k8sContext;
+        protected String eventLogDirUri;
     }
 
 }

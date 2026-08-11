@@ -503,7 +503,7 @@ public abstract class SparkEventSummaryDTO {
             // this.stageExecs = stageExecs;
 
             this.duration = (int) (endEvent.time - job.submissionTime);
-            val jobRes = endEvent.jobResult;
+            var jobRes = endEvent.jobResult;
             if (jobRes != null) {
                 this.result = jobRes.result;
                 this.resultEx = jobRes.exception;
@@ -588,11 +588,11 @@ public abstract class SparkEventSummaryDTO {
             super(endEvent.eventNum);
             this.execId = sqlExec.sqlId;
 
-            val startEvent = sqlExec.getStartEvent();
+            var startEvent = sqlExec.getStartEvent();
             this.startTime = startEvent.time;
             this.execId = startEvent.executionId;
 
-            val callSiteTemplatedString = templateDictionariesBuilder.templatedFromCallSiteDic(startEvent.description, startEvent.details);
+            var callSiteTemplatedString = templateDictionariesBuilder.templatedFromCallSiteDic(startEvent.description, startEvent.details);
             this.callSiteTemplated = callSiteTemplatedString.toDTO();
             this.modifiedConfigs = startEvent.modifiedConfigs;
 
@@ -600,7 +600,7 @@ public abstract class SparkEventSummaryDTO {
             String lastPlanDescription = startEvent.physicalPlanDescription;
             SparkPlanInfo lastPlanInfo = sqlExec.getCurrPlanInfo();
 
-            val physicalPlanDescriptionTemplated = templateDictionariesBuilder.templatedFromPlanDescriptionDic(lastPlanDescription);
+            var physicalPlanDescriptionTemplated = templateDictionariesBuilder.templatedFromPlanDescriptionDic(lastPlanDescription);
             this.physicalPlanDescriptionTemplateId = physicalPlanDescriptionTemplated.templateEntry.getTemplateId();
 
             Map<Integer, MetricValueHolderSummary> resultMetricByAccId = new HashMap<>();
@@ -617,7 +617,7 @@ public abstract class SparkEventSummaryDTO {
 //                }
 //            }
 //            if (detailedJobStageTaskEvents != null) {
-//                for (val detailIdentifiedEvent: detailedJobStageTaskEvents) {
+//                for (var detailIdentifiedEvent: detailedJobStageTaskEvents) {
 //                    SparkEvent detailedEvent = detailIdentifiedEvent.event;
 //                    if (detailedEvent instanceof SparkListenerJobStart) {
 //                        // TODO
@@ -632,10 +632,10 @@ public abstract class SparkEventSummaryDTO {
 //                    } else if (detailedEvent instanceof SparkListenerTaskEnd taskEndEvent) {
 //                        // TODO
 //                        TaskInfo taskInfo = taskEndEvent.taskInfo;
-//                        val accumulables = taskInfo.accumulables;
+//                        var accumulables = taskInfo.accumulables;
 //                        if (accumulables != null) {
 //                            for (AccumulableInfo accumulable : taskInfo.accumulables) {
-//                                val accId = accumulable.id;
+//                                var accId = accumulable.id;
 //                                MetricValueHolderSummary mvhs = resultMetricByAccId.get(accId);
 //                                if (mvhs != null) {
 //                                    mvhs.valuesUpdateCount++;
@@ -658,7 +658,7 @@ public abstract class SparkEventSummaryDTO {
 //                                    }
 //                                    // TOADD: resolve updates from jobId,stageId ...
 //                                    // need to have lineage Task->stage->Job, which is available only if tracking activeStages
-//                                    val taskId = taskInfo.taskId;
+//                                    var taskId = taskInfo.taskId;
 //                                    // mvhs.fromStageId =
 //                                    // mvhs.fromJobId =
 //                                }

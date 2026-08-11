@@ -64,7 +64,7 @@ public class StageTracker {
         return speculationStageSummary;
     }
 
-    // val savedTasks = new AtomicInteger(0)
+    // var savedTasks = new AtomicInteger(0)
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -79,15 +79,15 @@ public class StageTracker {
     public void onStageSubmitted(SparkListenerStageSubmitted event) {
         this.status = EnumStageStatus.ACTIVE;
 
-        val eventProps = new LinkedHashMap<>(event.properties);
+        var eventProps = new LinkedHashMap<>(event.properties);
         this.description = SparkContextConstants.jobDescriptionOf(eventProps, true);
         this.schedulingPool = SparkContextConstants.sparkSchedulerPoolOfOpt(eventProps, true);
     }
 
     public void onTaskStartEvent(TaskTracker task, SparkListenerTaskStart event) {
-        val taskInfo = event.taskInfo;
+        var taskInfo = event.taskInfo;
         if (taskInfo.speculative) {
-            val speculationStageSummary = getOrCreateSpeculationStageSummary();
+            var speculationStageSummary = getOrCreateSpeculationStageSummary();
             speculationStageSummary.numActiveTasks += 1;
             speculationStageSummary.numTasks += 1;
         }
@@ -95,11 +95,11 @@ public class StageTracker {
         this.activeTasks += 1;
         this.firstLaunchTime = Math.min(firstLaunchTime, taskInfo.launchTime);
 
-        val locality = taskInfo.locality; // toString() ??
+        var locality = taskInfo.locality; // toString() ??
         this.incrLocalitySummary(locality);
         this.incrActiveTasksPerExecutor(taskInfo.executorId);
 
-        for(val job : jobs) {
+        for(var job : jobs) {
             job.activeTasks += 1;
         }
 

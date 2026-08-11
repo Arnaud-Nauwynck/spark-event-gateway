@@ -2,15 +2,11 @@ package fr.an.spark.gateway.clusters.localdir;
 
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
-import fr.an.spark.gateway.clusters.SparkEventFileSummary;
-import fr.an.spark.gateway.clusters.TopEventSummariesRetainConf;
+import fr.an.spark.gateway.clusters.remotedir.LocalRemoteDir;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import lombok.val;
 
 import java.io.File;
-import java.io.FilenameFilter;
 import java.util.*;
 
 /**
@@ -19,8 +15,8 @@ import java.util.*;
 @Slf4j
 public class LocalSparkCluster extends SparkCluster {
 
-    protected final File sourceLocalDir;
-    protected final File destSummaryLocalDir;
+    protected final LocalRemoteDir sourceLocalDir;
+    protected final LocalRemoteDir destSummaryLocalDir;
 
     // @GuardedBy("appListLock")
     protected long lastScanAppListsTime;
@@ -31,8 +27,8 @@ public class LocalSparkCluster extends SparkCluster {
 
     public LocalSparkCluster(SparkClusterConfProperties src) {
         super(src);
-        this.sourceLocalDir = new File(src.getSourceLocalDir());
-        this.destSummaryLocalDir = new File(src.getDestSummaryLocalDir());
+        this.sourceLocalDir = new LocalRemoteDir(new File(src.getSourceLocalDir()));
+        this.destSummaryLocalDir = new LocalRemoteDir(new File(src.getDestSummaryLocalDir()));
 
         if (! sourceLocalDir.exists()) {
             sourceLocalDir.mkdirs();
@@ -50,21 +46,19 @@ public class LocalSparkCluster extends SparkCluster {
         synchronized (appListLock) {
             if (lastScanAppListsTime == 0 || (now - lastScanAppListsTime) > maxCachedAppsAgeMillis) {
                 // rescan list of spark app names
-                File[] appDirs = sourceLocalDir.listFiles();
-                if (appDirs == null) {
-                    appDirs = new File[0]; // should not occur
-                }
+                List<String> appDirNames = sourceLocalDir.listChildDirNames();
+
                 Set<String> remainAppNames = new HashSet<>(_cachedApps.keySet());
-                for (File appDir : appDirs) {
-                    String sparkAppName = appDir.getName();
+                for (String sparkAppName : appDirNames) {
                     remainAppNames.remove(sparkAppName);
-                    val app = _cachedApps.computeIfAbsent(sparkAppName, k -> new LocalSparkClusterApp(this, sparkAppName, appDir));
+                    var app = _cachedApps.computeIfAbsent(sparkAppName,
+                            k -> new LocalSparkApp(this, sparkAppName, sourceLocalDir.child(sparkAppName)));
                     app.toAppSummaryDTO(); // eager load
                 }
 
                 // maybe remove cachedApp that are no longer present
                 if (!remainAppNames.isEmpty()) {
-                    for (val remainAppName : remainAppNames) {
+                    for (var remainAppName : remainAppNames) {
                         _cachedApps.remove(remainAppName);
                     }
                 }

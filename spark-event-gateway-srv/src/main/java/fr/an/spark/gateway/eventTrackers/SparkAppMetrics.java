@@ -71,7 +71,7 @@ public class SparkAppMetrics {
     // -----------------------------------------------------------------------------------------------------------------
 
     public SparkAppMetricsDTO toDTO() {
-        val res = new SparkAppMetricsDTO();
+        var res = new SparkAppMetricsDTO();
         res.invalidEvent = sparkListenerInvalidEventCount;
         res.logStart = sparkListenerLogStartCount;
         res.applicationStart = sparkListenerApplicationStartCount;
@@ -147,7 +147,7 @@ public class SparkAppMetrics {
 
     public void incrMetricsOnTaskEnd(TaskTracker task, SparkListenerTaskEnd event) {
         sparkListenerTaskEndCount++;
-        val eventTaskMetrics = event.taskMetrics;
+        var eventTaskMetrics = event.taskMetrics;
         if (eventTaskMetrics != null) {
             this.totalTaskMetrics.incrMetrics(eventTaskMetrics);
             if (eventTaskMetrics.memoryBytesSpilled > 0) {

@@ -58,7 +58,7 @@ public class SparkAppSummaryBuilder {
                 topEventSummariesRetainPolicy.longestNTopLevelJobExecSummaries,
                 topEventSummariesRetainPolicy.retainNRepeatedCallSite,
                 topEventSummariesRetainPolicy.retainNExecsPerRepeatedCallSite);
-        val jsonWriter = JsonUtils.jsonWriter;
+        var jsonWriter = JsonUtils.jsonWriter;
 
         Consumer<SparkEventSummaryDTO> summaryConsumer = eventSummary -> {
             addEventSummaryToAppSummary(eventSummary);
@@ -78,7 +78,7 @@ public class SparkAppSummaryBuilder {
                 }
             }
         };
-        val summaryCallback = new SummaryBuilderSparkEventTrackerCallback(dictionariesRegistry, summaryConsumer, topEventSummariesRetainPolicy);
+        var summaryCallback = new SummaryBuilderSparkEventTrackerCallback(dictionariesRegistry, summaryConsumer, topEventSummariesRetainPolicy);
         this.sparkContextTracker = new SparkContextTracker(null, null, summaryCallback);
         summaryCallback.init(sparkContextTracker);
     }
@@ -123,11 +123,11 @@ public class SparkAppSummaryBuilder {
 
     public void readSparkEvents(BufferedReader lineReader) throws IOException {
         for(; ; eventNum++) {
-            val line = lineReader.readLine();
+            var line = lineReader.readLine();
             if (line == null) {
                 break;
             }
-            val sparkEvent = SparkEventsReader.readEvent(line, eventNum);
+            var sparkEvent = SparkEventsReader.readEvent(line, eventNum);
             if (sparkEvent != null) {
                 sparkEvent.accept(sparkContextTracker);
 
@@ -151,23 +151,23 @@ public class SparkAppSummaryBuilder {
             this.summaryEventOutputStream = null;
         }
 
-        val longestSqlExecs = longestEventSummariesRetainBuilder.longestSqlExecs();
-        val longestTopLevelJobExecs = longestEventSummariesRetainBuilder.longestTopLevelJobs();
+        var longestSqlExecs = longestEventSummariesRetainBuilder.longestSqlExecs();
+        var longestTopLevelJobExecs = longestEventSummariesRetainBuilder.longestTopLevelJobs();
 
-        val repeatedLongestSqlExecsPerCallSites = longestEventSummariesRetainBuilder.toRepeatedLongestSqlExecsPerCallSites();
-        val repeatedLongestTopLevelJobExecsPerCallSites = longestEventSummariesRetainBuilder.toRepeatedLongestTopLevelJobExecsPerCallSites();
+        var repeatedLongestSqlExecsPerCallSites = longestEventSummariesRetainBuilder.toRepeatedLongestSqlExecsPerCallSites();
+        var repeatedLongestTopLevelJobExecsPerCallSites = longestEventSummariesRetainBuilder.toRepeatedLongestTopLevelJobExecsPerCallSites();
 
-        val eventToDictionariesVisitor = new InnerRegisterTemplateEntriesEventSummaryVisitor(dictionariesRegistry);
+        var eventToDictionariesVisitor = new InnerRegisterTemplateEntriesEventSummaryVisitor(dictionariesRegistry);
         eventToDictionariesVisitor.registerEntriesForEvents(longestSqlExecs);
         eventToDictionariesVisitor.registerEntriesForEvents(longestTopLevelJobExecs);
-        for(val e : repeatedLongestSqlExecsPerCallSites) {
+        for(var e : repeatedLongestSqlExecsPerCallSites) {
             eventToDictionariesVisitor.registerEntriesForEvents(e.topSqlExecs);
         }
-        for(val e : repeatedLongestTopLevelJobExecsPerCallSites) {
+        for(var e : repeatedLongestTopLevelJobExecsPerCallSites) {
             eventToDictionariesVisitor.registerEntriesForEvents(e.topJobsExecs);
         }
 
-        val templateDictionariesEntries = eventToDictionariesVisitor.toResultDictionariesEntriesDTO();
+        var templateDictionariesEntries = eventToDictionariesVisitor.toResultDictionariesEntriesDTO();
 
         return new SparkAppSummaryDTO(clusterName, sparkAppName, //
                 sparkContextTracker.toSparkAppConfigDTO(), //
@@ -191,7 +191,7 @@ public class SparkAppSummaryBuilder {
 
         public void registerEntriesForEvents(Collection<? extends SparkEventSummaryDTO> events) {
             if (events != null) {
-                for (val event : events) {
+                for (var event : events) {
                     event.accept(this);
                 }
             }

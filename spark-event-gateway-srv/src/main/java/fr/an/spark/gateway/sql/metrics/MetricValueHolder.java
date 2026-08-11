@@ -69,8 +69,8 @@ public class MetricValueHolder {
 
     public void onChildTaskEndMetricValueUpdate(TaskTracker task, SparkListenerTaskEnd event, AccumulableInfo acc) {
         // TODO task -> in stage.. can be in several jobs
-        for(val job: task.stage.jobs) {
-            val jobId = job.jobId;
+        for(var job: task.stage.jobs) {
+            var jobId = job.jobId;
             MetricValueUpdatesPerJob perJob = LsUtils.findFirstOrAdd(updatesPerJobs, x -> x.jobId == jobId,
                     () -> new MetricValueUpdatesPerJob(this, jobId));
             perJob.onChildTaskEndMetricValueUpdate(task, event, acc);
@@ -219,7 +219,7 @@ public class MetricValueHolder {
             this.count++;
             Object accValue = acc.update;
             if (accValue instanceof Number accValueNum) {
-                val accValueLong = accValueNum.longValue();
+                var accValueLong = accValueNum.longValue();
                 this.incrValuesSum += accValueLong;
                 this.incrValues.add(accValueLong);
             } else {

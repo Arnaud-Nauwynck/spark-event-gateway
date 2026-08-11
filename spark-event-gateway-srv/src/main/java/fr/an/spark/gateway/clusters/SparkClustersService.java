@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.clusters;
 
+import fr.an.spark.gateway.clusters.k8s.K8sSparkCluster;
 import fr.an.spark.gateway.clusters.localdir.LocalSparkCluster;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
@@ -23,19 +24,20 @@ public class SparkClustersService {
 
     @Autowired
     public SparkClustersService(SparkEventAppConfigurationProperties appProps) {
-        val clusterConfs = appProps.getSparkClusters();
+        var clusterConfs = appProps.getSparkClusters();
         if (clusterConfs != null) {
-            for (val clusterConf : clusterConfs) {
-                val cluster = createCluster(clusterConf);
+            for (var clusterConf : clusterConfs) {
+                var cluster = createCluster(clusterConf);
                 clusters.put(clusterConf.getName(), cluster);
             }
         }
     }
 
     private SparkCluster createCluster(SparkClusterConfProperties src) {
-        val type = src.getType();
+        var type = src.getType();
         return switch (type) {
             case SparkEventLogDir_Local -> new LocalSparkCluster(src);
+            case SparkEventLogDir_K8s -> new K8sSparkCluster(src);
             default -> throw new IllegalArgumentException("Unknown Spark Cluster Type: " + type);
         };
     }
@@ -47,7 +49,7 @@ public class SparkClustersService {
     }
 
     public SparkCluster getCluster(String name) {
-        val res = clusters.get(name);
+        var res = clusters.get(name);
         if (res == null) {
             throw new IllegalArgumentException("No Cluster with name: " + name);
         }
@@ -55,7 +57,7 @@ public class SparkClustersService {
     }
 
     public SparkClusterApp getClusterApp(String clusterName, String appName) {
-        val cluster = getCluster(clusterName);
+        var cluster = getCluster(clusterName);
         return cluster.getApp(appName);
     }
 

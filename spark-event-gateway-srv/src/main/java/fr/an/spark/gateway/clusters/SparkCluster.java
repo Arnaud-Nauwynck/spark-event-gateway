@@ -32,8 +32,8 @@ public abstract class SparkCluster {
     public abstract List<SparkClusterApp> listApps();
 
     public SparkClusterApp getApp(String appName) {
-        val ls = listApps();
-        val found = LsUtils.findFirst(ls, app -> app.appName.equals(appName));
+        var ls = listApps();
+        var found = LsUtils.findFirst(ls, app -> app.appName.equals(appName));
         if (found == null) {
             throw new IllegalArgumentException("No App with name: " + appName + " in Cluster: " + clusterName);
         }

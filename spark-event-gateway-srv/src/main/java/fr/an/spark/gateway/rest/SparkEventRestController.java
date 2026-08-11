@@ -43,7 +43,7 @@ public class SparkEventRestController {
         List<SparkEvent> res;
         File dataDir = new File("data");
         File ndjsonFile = new File(dataDir, "event-log.ndjson");
-        try(val reader = new BufferedReader(new InputStreamReader(new FileInputStream(ndjsonFile)))) {
+        try(var reader = new BufferedReader(new InputStreamReader(new FileInputStream(ndjsonFile)))) {
             res = SparkEventsReader.readEvents(1, reader);
         } catch(IOException ex) {
             throw new RuntimeException("Failed to read " + ndjsonFile, ex);
@@ -67,8 +67,8 @@ public class SparkEventRestController {
 
     @GetMapping(path = "/{eventNum}")
     public SparkEvent findByNum(@PathVariable("eventNum") int eventNum) {
-        val ls = getCachedEvents();
-        val res = (0 < eventNum && eventNum <= ls.size())? ls.get(eventNum - 1) : null;
+        var ls = getCachedEvents();
+        var res = (0 < eventNum && eventNum <= ls.size())? ls.get(eventNum - 1) : null;
         return res;
     }
 
@@ -80,7 +80,7 @@ public class SparkEventRestController {
      */
     @GetMapping(path = "/sql/{sqlId}/events")
     public SqlExecutionEventsDTO findSqlExecutionEvent(@PathVariable("sqlId") long sqlId) {
-        val ls = getCachedEvents();
+        var ls = getCachedEvents();
         return SparkEventsUtil.eventsIterToSqlExecutionEventsDTO(ls.iterator(), sqlId);
     }
 

@@ -17,21 +17,21 @@ public class SparkEventsReader {
     private static ObjectMapper om = createJsonMapper();
 
     private static ObjectMapper createJsonMapper() {
-        val res = new ObjectMapper();
+        var res = new ObjectMapper();
         res.enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES); // strict json !!
         return res;
     }
 
     public static List<SparkEvent> readEvents(int startNum, BufferedReader lineReader) throws IOException {
-        val res = new ArrayList<SparkEvent>(1000);
-        val startTime = System.currentTimeMillis();
+        var res = new ArrayList<SparkEvent>(1000);
+        var startTime = System.currentTimeMillis();
         int lineNum = startNum;
         for (; ; lineNum++) {
             String line = lineReader.readLine();
             if (line == null) {
                 break;
             }
-            val sparkEvent = readEvent(line, lineNum);
+            var sparkEvent = readEvent(line, lineNum);
             if (sparkEvent != null) {
                 res.add(sparkEvent);
             }
@@ -41,14 +41,14 @@ public class SparkEventsReader {
             }
         }
 
-        val millis = System.currentTimeMillis() - startTime;
+        var millis = System.currentTimeMillis() - startTime;
         log.info("finished read event-log: " + res.size() + ", took " + millis);
         return res;
     }
 
     public static SparkEvent readEvent(String line, int lineNum) {
         try {
-            val sparkEvent = om.readValue(line, SparkEvent.class);
+            var sparkEvent = om.readValue(line, SparkEvent.class);
 
             sparkEvent.setEventNum(lineNum);
             return sparkEvent;

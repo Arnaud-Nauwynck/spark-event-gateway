@@ -92,7 +92,7 @@ public class SqlExecTracker {
 
     public void onSQLDriverAccumUpdatesEvent(SparkListenerDriverAccumUpdates event) {
         this.driverAccumUpdates.add(event);
-        val accumUpdates = event.toAccumUpdateValues();
+        var accumUpdates = event.toAccumUpdateValues();
         // log.info("onSQLDriverAccumUpdatesEvent, accumUpdates: " + accumUpdates);
         if (this.currPlanInfoTree != null) {
             this.currPlanInfoTree.onDriverAccumUpdatesEvent(event, accumUpdates);
@@ -130,8 +130,8 @@ public class SqlExecTracker {
 
     public void onChildTaskEnd(TaskTracker task, SparkListenerTaskEnd event) {
         // ignore?
-        val accumulables = event.taskInfo.accumulables;
-        val taskMetrics = event.taskMetrics;
+        var accumulables = event.taskInfo.accumulables;
+        var taskMetrics = event.taskMetrics;
         if (taskMetrics != null) {
             // log.info("SqlExecTracker.onChildTaskEnd, taskMetrics: " + taskMetrics);
         }

@@ -79,8 +79,8 @@ public abstract class TaskEndReason {
 
         @Override
         public String toErrorString() {
-            val bmAddressString = (bmAddress == null)? "null" : bmAddress.toString();
-            val mapIndexString = (mapIndex == Integer.MIN_VALUE)? "Unknown" : mapIndex;
+            var bmAddressString = (bmAddress == null)? "null" : bmAddress.toString();
+            var mapIndexString = (mapIndex == Integer.MIN_VALUE)? "Unknown" : mapIndex;
             return "FetchFailed(" + bmAddressString + ", shuffleId="  + shuffleId + ", mapIndex=" + mapIndexString + ", " +
                     "mapId=" + mapId + ", reduceId=" + reduceId + ", message=\n" + message + "\n)";
         }
@@ -99,7 +99,7 @@ public abstract class TaskEndReason {
         public String description;
         public StackTraceElement[] stackTrace;
         public String fullStackTrace;
-        // private val exceptionWrapper: Option[ThrowableSerializationWrapper],
+        // private var exceptionWrapper: Option[ThrowableSerializationWrapper],
         public List<AccumulableInfo> accumUpdates = new ArrayList<>();
         // public List<AccumulatorV2<?,?>> accums;
         // public List<Long> metricPeaks;
@@ -170,7 +170,7 @@ public abstract class TaskEndReason {
 
         @Override
         public String toErrorString() {
-            val exitBehavior = (exitCausedByApp)? "caused by one of the running tasks"
+            var exitBehavior = (exitCausedByApp)? "caused by one of the running tasks"
                     : "unrelated to the running tasks";
             return "ExecutorLostFailure (executor " + execId + " exited " + exitBehavior + ")" +
                     ((reason != null)? " Reason: " + reason : "");

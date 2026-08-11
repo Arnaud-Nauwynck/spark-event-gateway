@@ -42,8 +42,8 @@ public class TemplateDictionariesToSummaryBuilder {
     }
 
     public CallSiteTemplatedString templatedFromCallSiteDic(String shortForm, String longForm) {
-        val shortFormTemplated = templatedFromCallSiteShortDic(shortForm);
-        val longFormTemplated = templatedFromCallSiteLongDic(longForm);
+        var shortFormTemplated = templatedFromCallSiteShortDic(shortForm);
+        var longFormTemplated = templatedFromCallSiteLongDic(longForm);
         return new CallSiteTemplatedString(shortFormTemplated, longFormTemplated);
     }
 
@@ -51,7 +51,7 @@ public class TemplateDictionariesToSummaryBuilder {
         if (text == null) {
             return null;
         }
-        val res = dictionariesRegistry.templatedFromCallSiteShortDic(text);
+        var res = dictionariesRegistry.templatedFromCallSiteShortDic(text);
         if (res.templateUsedCountIndex == 1) {
             delegate.accept(new NewCallSiteShortTemplateEventSummaryDTO(res.templateEntry.toDTO()));
         }
@@ -62,7 +62,7 @@ public class TemplateDictionariesToSummaryBuilder {
         if (text == null) {
             return null;
         }
-        val res = dictionariesRegistry.templatedFromCallSiteLongDic(text);
+        var res = dictionariesRegistry.templatedFromCallSiteLongDic(text);
         if (res.templateUsedCountIndex == 1) {
             delegate.accept(new NewCallSiteLongTemplateEventSummaryDTO(res.templateEntry.toDTO()));
         }
@@ -70,7 +70,7 @@ public class TemplateDictionariesToSummaryBuilder {
     }
 
     public TemplatedString templatedFromPlanDescriptionDic(String text) {
-        val res = dictionariesRegistry.templatedFromPlanDescriptionDic(text);
+        var res = dictionariesRegistry.templatedFromPlanDescriptionDic(text);
         if (res.templateUsedCountIndex == 1) {
             delegate.accept(new NewPlanDescriptionTemplateEventSummaryDTO(res.templateEntry.toDTO()));
         }

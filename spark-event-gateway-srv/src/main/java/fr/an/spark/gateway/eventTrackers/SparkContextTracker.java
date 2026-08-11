@@ -95,7 +95,7 @@ public class SparkContextTracker extends SparkEventListener {
     }
 
     private StageTracker getOrCreateStage(StageInfo info) {
-        val stage = liveStages.computeIfAbsent(new StageKey(info.stageId, info.attemptId),
+        var stage = liveStages.computeIfAbsent(new StageKey(info.stageId, info.attemptId),
                 k -> new StageTracker(info));
         stage.info = info;
         return stage;
@@ -172,7 +172,7 @@ public class SparkContextTracker extends SparkEventListener {
     @Override
     public void onApplicationStart(SparkListenerApplicationStart event) {
         this.applicationStartEvent = event;
-        val attempt = new ApplicationAttemptInfoDTO(
+        var attempt = new ApplicationAttemptInfoDTO(
                 event.appAttemptId,
                 event.time,
                 -1,
@@ -189,7 +189,7 @@ public class SparkContextTracker extends SparkEventListener {
 
         // Update the driver block manager with logs from this event. The SparkContext initialization
         // code registers the driver before this event is sent.
-        val d = liveExecutors.get("driver"); // SparkContext.DRIVER_IDENTIFIER)
+        var d = liveExecutors.get("driver"); // SparkContext.DRIVER_IDENTIFIER)
         if (d != null) {
             if (event.driverLogs != null) {
                 d.executorLogs.putAll(event.driverLogs);
@@ -215,15 +215,15 @@ public class SparkContextTracker extends SparkEventListener {
     @Override
     public void onResourceProfileAdded(SparkListenerResourceProfileAdded event) {
         this.sparkAppConfig.fillFromOnResourceProfileAdded(event);
-//        val maxTasks = (event.resourceProfile.isCoresLimitKnown)? {
+//        var maxTasks = (event.resourceProfile.isCoresLimitKnown)? {
 //            Some(event.resourceProfile.maxTasksPerExecutor(conf))
 //        } else {
 //            None
 //        }
-//        val liveRP = new ResourceProfileTracker(event.resourceProfile.id,
+//        var liveRP = new ResourceProfileTracker(event.resourceProfile.id,
 //                event.resourceProfile.executorResources, event.resourceProfile.taskResources, maxTasks)
 //        liveResourceProfiles(event.resourceProfile.id) = liveRP
-//        val rpInfo = new v1.ResourceProfileInfo(liveRP.resourceProfileId, liveRP.executorResources, liveRP.taskResources)
+//        var rpInfo = new v1.ResourceProfileInfo(liveRP.resourceProfileId, liveRP.executorResources, liveRP.taskResources)
         appMetrics.sparkListenerResourceProfileAddedCount++;
         if (summaryCallback != null) {
             summaryCallback.onResourceProfileAdded(event);
@@ -242,8 +242,8 @@ public class SparkContextTracker extends SparkEventListener {
     @Override
     public void onApplicationEnd(SparkListenerApplicationEnd event) {
         this.applicationEndEvent = event;
-        val old = appInfo.attempts.getLast();
-        val attempt = new ApplicationAttemptInfoDTO(old.attemptId, //
+        var old = appInfo.attempts.getLast();
+        var attempt = new ApplicationAttemptInfoDTO(old.attemptId, //
                 old.startTime, event.time, event.time, event.time - old.startTime, old.sparkUser,
                 true, old.appSparkVersion);
         this.appInfo = new ApplicationInfoDTO(appInfo.id, appInfo.name, List.of(attempt));
@@ -257,16 +257,16 @@ public class SparkContextTracker extends SparkEventListener {
     @Override
     public void onExecutorAdded(SparkListenerExecutorAdded event) {
         // This needs to be an update in case an executor re-registers after the driver has marked it as "dead".
-        val exec = getOrCreateExecutor(event.executorId, event.time);
+        var exec = getOrCreateExecutor(event.executorId, event.time);
         exec.host = event.executorInfo.host;
         exec.isActive = true;
         exec.totalCores = event.executorInfo.totalCores;
-        val rpId = event.executorInfo.resourceProfileId;
+        var rpId = event.executorInfo.resourceProfileId;
         ResourceProfileTracker liveRP = liveResourceProfiles.get(rpId);
         if (liveRP != null) {
-//        val cpusPerTask = liveRP.flatMap(_.taskResources.get(CPUS))
+//        var cpusPerTask = liveRP.flatMap(_.taskResources.get(CPUS))
 //                .map(_.amount.toInt).getOrElse(defaultCpusPerTask);
-//        val maxTasksPerExec = liveRP.flatMap(_.maxTasksPerExecutor)
+//        var maxTasksPerExec = liveRP.flatMap(_.maxTasksPerExecutor)
 //        exec.maxTasks = maxTasksPerExec.getOrElse(event.executorInfo.totalCores / cpusPerTask);
         }
         exec.executorLogs = event.executorInfo.logUrls;
@@ -292,7 +292,7 @@ public class SparkContextTracker extends SparkEventListener {
         exec.removeReason = event.reason;
 
         // Remove all RDD distributions that reference the removed executor, in case there wasn't a corresponding event.
-        for (val rdd : liveRDDs.values()) {
+        for (var rdd : liveRDDs.values()) {
             rdd.removeDistribution(exec);
         }
         // Remove all RDD partitions that reference the removed executor
@@ -338,7 +338,7 @@ public class SparkContextTracker extends SparkEventListener {
 
         /** Was the specified executor active for any currently live stages? */
     private boolean isExecutorActiveForLiveStages(ExecutorTracker exec) {
-        for(val stage : liveStages.values()) {
+        for(var stage : liveStages.values()) {
             if (stage.info.submissionTime == null || stage.info.submissionTime < exec.removeTime) {
                 return true;
             }
@@ -367,7 +367,7 @@ public class SparkContextTracker extends SparkEventListener {
             // should not occur
             return;
         }
-        val stage = liveStagesOpt(event.stageId, event.stageAttemptId);
+        var stage = liveStagesOpt(event.stageId, event.stageAttemptId);
         if (null == stage) {
             // should not occur
             return;
@@ -383,15 +383,15 @@ public class SparkContextTracker extends SparkEventListener {
     @Override
     public void onNodeExcludedForStage(SparkListenerNodeExcludedForStage event) {
         // Implicitly exclude every available executor for the stage associated with this node
-        val nodeExecs = LsUtils.filter(liveExecutors.values(), exec -> exec.host.equals(event.hostId) && exec.isNotDriver());
-        val stage = liveStagesOpt(event.stageId, event.stageAttemptId);
+        var nodeExecs = LsUtils.filter(liveExecutors.values(), exec -> exec.host.equals(event.hostId) && exec.isNotDriver());
+        var stage = liveStagesOpt(event.stageId, event.stageAttemptId);
         if (null == stage) {
             // should not occur
             return;
         }
-        val executorIds = LsUtils.map(nodeExecs, exec -> exec.executorId);
+        var executorIds = LsUtils.map(nodeExecs, exec -> exec.executorId);
         setStageExcludedStatus(stage, executorIds);
-        for(val exec : nodeExecs) {
+        for(var exec : nodeExecs) {
             exec.excludedInStages.add(event.stageId);
         }
         appMetrics.sparkListenerNodeExcludedForStageCount++;
@@ -401,8 +401,8 @@ public class SparkContextTracker extends SparkEventListener {
     }
 
     private void setStageExcludedStatus(StageTracker stage, Collection<String> executorIds) {
-        for(val executorId : executorIds) {
-            val executorStageSummary = stage.executorSummary(executorId);
+        for(var executorId : executorIds) {
+            var executorStageSummary = stage.executorSummary(executorId);
             executorStageSummary.isExcluded = true;
         }
         stage.addExcludedExecutorIds(executorIds);
@@ -460,7 +460,7 @@ public class SparkContextTracker extends SparkEventListener {
 
     private void updateNodeExcluded(String host, boolean excluded) {
         // Implicitly (un)exclude every executor associated with the node.
-        for (val exec : liveExecutors.values()) {
+        for (var exec : liveExecutors.values()) {
             if (exec.host.equals(host) && ! exec.executorId.equals("driver")) {
                 updateExecExclusionStatus(exec, excluded);
             }
@@ -469,7 +469,7 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onJobStart(SparkListenerJobStart event) {
-        val job = new JobTracker(this, event);
+        var job = new JobTracker(this, event);
         liveJobs.put(event.jobId, job);
 
         job.stages = LsUtils.map(event.stageInfos, stageInfo -> {
@@ -500,9 +500,9 @@ public class SparkContextTracker extends SparkEventListener {
             return; // should not occur
         }
         // Check if there are any pending stages that match this job; mark those as skipped.
-        val it = liveStages.entrySet().iterator();
+        var it = liveStages.entrySet().iterator();
         while (it.hasNext()) {
-            val e = it.next();
+            var e = it.next();
             StageKey stageKey = e.getKey();
             if (job.containsStageId(stageKey.stageId())) {
                 StageTracker stage = e.getValue();
@@ -550,21 +550,21 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onStageSubmitted(SparkListenerStageSubmitted event) {
-        val stage = getOrCreateStage(event.stageInfo);
+        var stage = getOrCreateStage(event.stageInfo);
         stage.onStageSubmitted(event);
 
         // Look at all active jobs to find the ones that mention this stage.
         stage.jobs = LsUtils.filter(liveJobs.values(), job -> job.containsStageId(event.stageInfo.stageId));
-        for(val job : stage.jobs) {
+        for(var job : stage.jobs) {
             // TODO
             // job.completedStages.remove(event.stageInfo.stageId);
             job.activeStages += 1;
         }
 
-        val pool = getOrCreateSchedulingPool(stage.schedulingPool);
+        var pool = getOrCreateSchedulingPool(stage.schedulingPool);
         pool.addStageId(event.stageInfo.stageId);
 
-        for(val rddInfo : event.stageInfo.rddInfos) {
+        for(var rddInfo : event.stageInfo.rddInfos) {
             if (rddInfo.storageLevel.isValid()) {
                 getOrUpdateRDD(rddInfo);
             }
@@ -581,11 +581,11 @@ public class SparkContextTracker extends SparkEventListener {
             return;
         }
         TaskInfo taskInfo = event.taskInfo;
-        val task = new TaskTracker(stage, taskInfo);
+        var task = new TaskTracker(stage, taskInfo);
         liveTasks.put(taskInfo.taskId, task);
         stage.onTaskStartEvent(task, event);
 
-        val exec = getOrCreateExecutor(taskInfo.executorId, taskInfo.launchTime);
+        var exec = getOrCreateExecutor(taskInfo.executorId, taskInfo.launchTime);
         exec.onTaskStartEvent(task, event);
 
         appMetrics.incrMetricsOnTaskStart(task);
@@ -601,7 +601,7 @@ public class SparkContextTracker extends SparkEventListener {
     public void onTaskGettingResult(SparkListenerTaskGettingResult event) {
         // Call update on the task so that the "getting result" time is written to the store; the
         // value is part of the mutable TaskInfo state that the live entity already references.
-        val task = liveTaskOpt(event.taskInfo.taskId);
+        var task = liveTaskOpt(event.taskInfo.taskId);
         if (task != null) {
             task.onTaskGettingResultEvent(event);
         }
@@ -646,7 +646,7 @@ public class SparkContextTracker extends SparkEventListener {
         // condition activeTasks == 0. This in turn causes the dead executor to never be retained
         // if that live stage's submissionTime is less than the dead executor's removeTime.
         int completedDelta = 0, failedDelta = 0, killedDelta = 0, activeDelta = 0;
-        val endReason = event.reason;
+        var endReason = event.reason;
         if (endReason instanceof Success) {
             completedDelta = activeDelta = 1;
         } else if (endReason instanceof TaskKilled || endReason instanceof TaskCommitDenied) {
@@ -657,7 +657,7 @@ public class SparkContextTracker extends SparkEventListener {
             failedDelta = activeDelta = 1;
         }
 
-        val stage = liveStagesOpt(event.stageId, event.stageAttemptId);
+        var stage = liveStagesOpt(event.stageId, event.stageAttemptId);
         if (null != stage) {
             if (metricsDelta != null) {
                 stage.metrics = MetricsHelper.addMetrics(stage.metrics, metricsDelta);
@@ -678,10 +678,10 @@ public class SparkContextTracker extends SparkEventListener {
             stage.executorSummary(event.taskInfo.executorId).peakExecutorMetrics
                     .compareAndUpdatePeakValues(event.taskExecutorMetrics);
             // [SPARK-24415] Wait for all tasks to finish before removing stage from live list
-            val removeStage = stage.activeTasks == 0 && stage.status.isCompleteOrFailed();
+            var removeStage = stage.activeTasks == 0 && stage.status.isCompleteOrFailed();
 
             // Store both stage ID and task index in a single long variable for tracking at job level.
-            val taskIndex = (((long)event.stageId) << Integer.SIZE) | event.taskInfo.index;
+            var taskIndex = (((long)event.stageId) << Integer.SIZE) | event.taskInfo.index;
             for (JobTracker job : stage.jobs) {
                 job.activeTasks -= activeDelta;
                 job.completedTasks += completedDelta;
@@ -695,7 +695,7 @@ public class SparkContextTracker extends SparkEventListener {
                 }
             }
 
-            val esummary = stage.executorSummary(event.taskInfo.executorId);
+            var esummary = stage.executorSummary(event.taskInfo.executorId);
             esummary.taskTime += event.taskInfo.duration();
             esummary.succeededTasks += completedDelta;
             esummary.failedTasks += failedDelta;
@@ -704,10 +704,10 @@ public class SparkContextTracker extends SparkEventListener {
                 esummary.metrics = MetricsHelper.addMetrics(esummary.metrics, metricsDelta);
             }
 
-            // val isLastTask = stage.activeTasksPerExecutor(event.taskInfo.executorId) == 0;
+            // var isLastTask = stage.activeTasksPerExecutor(event.taskInfo.executorId) == 0;
 
             if (event.taskInfo.speculative) {
-                val specStageSummary = stage.getOrCreateSpeculationStageSummary();
+                var specStageSummary = stage.getOrCreateSpeculationStageSummary();
                 specStageSummary.numActiveTasks -= 1;
                 specStageSummary.numCompletedTasks += completedDelta;
                 specStageSummary.numFailedTasks += failedDelta;
@@ -719,7 +719,7 @@ public class SparkContextTracker extends SparkEventListener {
             }
         }
 
-        val exec = liveExecutors.get(event.taskInfo.executorId);
+        var exec = liveExecutors.get(event.taskInfo.executorId);
         if (null != exec) {
             exec.activeTasks -= activeDelta;
             exec.completedTasks += completedDelta;
@@ -733,7 +733,7 @@ public class SparkContextTracker extends SparkEventListener {
             // metrics added by each attempt, but this is much more complicated.
             if (! (event.reason instanceof Resubmitted)) {
                 if (event.taskMetrics != null) {
-                    val readMetrics = event.taskMetrics.shuffleReadMetrics;
+                    var readMetrics = event.taskMetrics.shuffleReadMetrics;
                     exec.totalGcTime += event.taskMetrics.jvmGcTime;
                     exec.totalInputBytes += event.taskMetrics.inputMetrics.bytesRead;
                     exec.totalShuffleRead += readMetrics.localBytesRead + readMetrics.remoteBytesRead;
@@ -747,7 +747,7 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onUnschedulableTaskSetAdded(SparkListenerUnschedulableTaskSetAdded event) {
-        val stageKey = new StageKey(event.stageId, event.stageAttemptId);
+        var stageKey = new StageKey(event.stageId, event.stageAttemptId);
         unschedulableTaskSets.add(stageKey);
         appMetrics.sparkListenerUnschedulableTaskSetAdded++;
         if (summaryCallback != null) {
@@ -757,7 +757,7 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onUnschedulableTaskSetRemoved(SparkListenerUnschedulableTaskSetRemoved event) {
-        val stageKey = new StageKey(event.stageId, event.stageAttemptId);
+        var stageKey = new StageKey(event.stageId, event.stageAttemptId);
         unschedulableTaskSets.remove(stageKey);
         appMetrics.sparkListenerUnschedulableTaskSetRemoved++;
         if (summaryCallback != null) {
@@ -767,7 +767,7 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onStageCompleted(SparkListenerStageCompleted event) {
-        val stage = liveStagesOpt(event.stageInfo.stageId, event.stageInfo.attemptId);
+        var stage = liveStagesOpt(event.stageInfo.stageId, event.stageInfo.attemptId);
         if (null == stage) {
             appMetrics.sparkListenerInvalidEventCount++;
         }
@@ -787,7 +787,7 @@ public class SparkContextTracker extends SparkEventListener {
         }
         stage.status = stageStatus;
 
-        for (val job : stage.jobs) {
+        for (var job : stage.jobs) {
             switch(stage.status) {
                 case COMPLETE:
                     job.addCompletedStage(event.stageInfo.stageId);
@@ -802,15 +802,15 @@ public class SparkContextTracker extends SparkEventListener {
             job.activeStages -= 1;
         }
 
-        val pool = schedulingPoolOpt(stage.schedulingPool);
+        var pool = schedulingPoolOpt(stage.schedulingPool);
         if (null != pool) {
             pool.removeStageId(event.stageInfo.stageId);
         }
 
-        val excludedExecutorIdsForStage = stage.excludedExecutors;
+        var excludedExecutorIdsForStage = stage.excludedExecutors;
         if (excludedExecutorIdsForStage != null) {
-            for(val executorId : excludedExecutorIdsForStage) {
-                val exec = liveExecutors.get(executorId);
+            for(var executorId : excludedExecutorIdsForStage) {
+                var exec = liveExecutors.get(executorId);
                 if (exec != null) {
                     exec.removeExcludedInStage(event.stageInfo.stageId);
                 }
@@ -818,7 +818,7 @@ public class SparkContextTracker extends SparkEventListener {
         }
 
         // Remove stage only if there are no active tasks remaining
-        val removeStage = stage.activeTasks == 0;
+        var removeStage = stage.activeTasks == 0;
         if (removeStage) {
             liveStages.remove(new StageKey(event.stageInfo.stageId, event.stageInfo.attemptId));
         }
@@ -870,14 +870,14 @@ public class SparkContextTracker extends SparkEventListener {
             appMetrics.sparkListenerInvalidEventCount++;
             return;
         }
-        val storageLevel = rdd.info.storageLevel;
+        var storageLevel = rdd.info.storageLevel;
 
         // Use RDD partition info to update executor block info.
-        for(val part : rdd.getPartitions().values()) {
-            val partExecutorIds = part.executors();
+        for(var part : rdd.getPartitions().values()) {
+            var partExecutorIds = part.executors();
             if (partExecutorIds != null) {
-                for (val executorId : partExecutorIds) {
-                    val exec = liveExecutors.get(executorId);
+                for (var executorId : partExecutorIds) {
+                    var exec = liveExecutors.get(executorId);
                     if (exec != null) {
                         exec.rddBlocks = exec.rddBlocks - 1;
                     }
@@ -886,8 +886,8 @@ public class SparkContextTracker extends SparkEventListener {
         }
 
         // Use RDD distribution to update executor memory and disk usage info.
-        for (val rddDist : rdd.getDistributions()) {
-            val exec = liveExecutors.get(rddDist.executorId);
+        for (var rddDist : rdd.getDistributions()) {
+            var exec = liveExecutors.get(rddDist.executorId);
             if (exec != null) {
                 if (exec.hasMemoryInfo()) {
                     if (storageLevel.useOffHeap) {
@@ -908,20 +908,20 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onExecutorMetricsUpdate(SparkListenerExecutorMetricsUpdate event) {
-        for (val accumUpdate : event.accumUpdates) {
-            val taskId = accumUpdate.taskId;
-            val stageId = accumUpdate.stageId;
-            val stageAttemptId = accumUpdate.stageAttemptId;
-            val accumUpdates = accumUpdate.accumUpdates;
-            val task = liveTasks.get(taskId);
+        for (var accumUpdate : event.accumUpdates) {
+            var taskId = accumUpdate.taskId;
+            var stageId = accumUpdate.stageId;
+            var stageAttemptId = accumUpdate.stageAttemptId;
+            var accumUpdates = accumUpdate.accumUpdates;
+            var task = liveTasks.get(taskId);
             if (null != task) {
-                val metrics = TaskMetrics.fromAccumulatorInfos(accumUpdates);
+                var metrics = TaskMetrics.fromAccumulatorInfos(accumUpdates);
                 task.updateMetrics(metrics); // TODO delta = task.updateMetrics(metrics);
 
-                val stage = liveStagesOpt(stageId, stageAttemptId);
+                var stage = liveStagesOpt(stageId, stageAttemptId);
                 if (null != stage) {
                     // TODO stage.metrics = MetricsHelper.addMetrics(stage.metrics, delta);
-                    // val esummary = stage.executorSummary(event.execId);
+                    // var esummary = stage.executorSummary(event.execId);
                     // esummary.metrics = MetricsHelper.addMetrics(esummary.metrics, delta);
                 }
             }
@@ -930,10 +930,10 @@ public class SparkContextTracker extends SparkEventListener {
         // check if there is a new peak value for any of the executor level memory metrics
         // for the live UI. SparkListenerExecutorMetricsUpdate events are only processed
         // for the live UI.
-        for(val e : event.executorUpdates.entrySet()) {
-            val key = e.getKey();
-            val peakUpdates = e.getValue();
-            val exec = liveExecutors.get(event.execId);
+        for(var e : event.executorUpdates.entrySet()) {
+            var key = e.getKey();
+            var peakUpdates = e.getValue();
+            var exec = liveExecutors.get(event.execId);
             if (exec != null) {
                 exec.peakExecutorMetrics.compareAndUpdatePeakValues(peakUpdates);
             }
@@ -966,11 +966,11 @@ public class SparkContextTracker extends SparkEventListener {
 
     private void updateStageLevelPeakExecutorMetrics(
             int stageId, int stageAttemptId, String executorId, ExecutorMetrics executorMetrics) {
-        val stage = liveStagesOpt(stageId, stageAttemptId);
+        var stage = liveStagesOpt(stageId, stageAttemptId);
         if (null != stage) {
             stage.peakExecutorMetrics.compareAndUpdatePeakValues(executorMetrics);
 
-            val esummary = stage.executorSummary(executorId);
+            var esummary = stage.executorSummary(executorId);
             esummary.peakExecutorMetrics.compareAndUpdatePeakValues(executorMetrics);
         }
     }
@@ -989,17 +989,17 @@ public class SparkContextTracker extends SparkEventListener {
     }
 
 //    private def updateRDDBlock(event: SparkListenerBlockUpdated, block: RDDBlockId) {
-//        val now = System.nanoTime()
-//        val executorId = event.blockUpdatedInfo.blockManagerId.executorId
+//        var now = System.nanoTime()
+//        var executorId = event.blockUpdatedInfo.blockManagerId.executorId
 //
 //        // Whether values are being added to or removed from the existing accounting.
-//        val storageLevel = event.blockUpdatedInfo.storageLevel
-//        val diskDelta = event.blockUpdatedInfo.diskSize * (if (storageLevel.useDisk) 1 else -1)
-//        val memoryDelta = event.blockUpdatedInfo.memSize * (if (storageLevel.useMemory) 1 else -1)
+//        var storageLevel = event.blockUpdatedInfo.storageLevel
+//        var diskDelta = event.blockUpdatedInfo.diskSize * (if (storageLevel.useDisk) 1 else -1)
+//        var memoryDelta = event.blockUpdatedInfo.memSize * (if (storageLevel.useMemory) 1 else -1)
 //
 //        // We need information about the executor to update some memory accounting values in the
 //        // RDD info, so read that beforehand.
-//        val maybeExec = liveExecutors.get(executorId)
+//        var maybeExec = liveExecutors.get(executorId)
 //        var rddBlocksDelta = 0
 //
 //        // Update the executor stats first, since they are used to calculate the free memory
@@ -1011,10 +1011,10 @@ public class SparkContextTracker extends SparkEventListener {
 //        // Update the block entry in the RDD info, keeping track of the deltas above so that we
 //        // can update the executor information too.
 //        liveRDDs.get(block.rddId).foreach { rdd =>
-//                val partition = rdd.partition(block.name)
+//                var partition = rdd.partition(block.name)
 //
-//            val executors = if (storageLevel.isValid) {
-//                val current = partition.executors
+//            var executors = if (storageLevel.isValid) {
+//                var current = partition.executors
 //                if (current.contains(executorId)) {
 //                    current
 //                } else {
@@ -1037,7 +1037,7 @@ public class SparkContextTracker extends SparkEventListener {
 //
 //            maybeExec.foreach { exec =>
 //                if (exec.rddBlocks + rddBlocksDelta > 0) {
-//                    val dist = rdd.distribution(exec)
+//                    var dist = rdd.distribution(exec)
 //                    dist.memoryUsed = addDeltaToValue(dist.memoryUsed, memoryDelta)
 //                    dist.diskUsed = addDeltaToValue(dist.diskUsed, diskDelta)
 //
@@ -1077,9 +1077,9 @@ public class SparkContextTracker extends SparkEventListener {
 //    }
 //
 //    private def updateStreamBlock(event: SparkListenerBlockUpdated, stream: StreamBlockId) {
-//        val storageLevel = event.blockUpdatedInfo.storageLevel
+//        var storageLevel = event.blockUpdatedInfo.storageLevel
 //        if (storageLevel.isValid) {
-//            val data = new StreamBlockData(
+//            var data = new StreamBlockData(
 //                    stream.name,
 //                    event.blockUpdatedInfo.blockManagerId.executorId,
 //                    event.blockUpdatedInfo.blockManagerId.hostPort,
@@ -1099,14 +1099,14 @@ public class SparkContextTracker extends SparkEventListener {
 //    private def updateBroadcastBlock(
 //            event: SparkListenerBlockUpdated,
 //            broadcast: BroadcastBlockId) {
-//        val executorId = event.blockUpdatedInfo.blockManagerId.executorId
+//        var executorId = event.blockUpdatedInfo.blockManagerId.executorId
 //        liveExecutors.get(executorId).foreach { exec =>
-//                val now = System.nanoTime()
-//            val storageLevel = event.blockUpdatedInfo.storageLevel
+//                var now = System.nanoTime()
+//            var storageLevel = event.blockUpdatedInfo.storageLevel
 //
 //            // Whether values are being added to or removed from the existing accounting.
-//            val diskDelta = event.blockUpdatedInfo.diskSize * (if (storageLevel.useDisk) 1 else -1)
-//            val memoryDelta = event.blockUpdatedInfo.memSize * (if (storageLevel.useMemory) 1 else -1)
+//            var diskDelta = event.blockUpdatedInfo.diskSize * (if (storageLevel.useDisk) 1 else -1)
+//            var memoryDelta = event.blockUpdatedInfo.memSize * (if (storageLevel.useMemory) 1 else -1)
 //
 //            updateExecutorMemoryDiskInfo(exec, storageLevel, memoryDelta, diskDelta)
 //            maybeUpdate(exec, now)
@@ -1130,7 +1130,7 @@ public class SparkContextTracker extends SparkEventListener {
 //    }
 
     private void incrKilledTasksSummary(TaskEndReason reason, Map<String, MutableInt> killSummary) {
-        val key = reason.toKillSummaryKeyOpt();
+        var key = reason.toKillSummaryKeyOpt();
         if (key != null) {
             killSummary.computeIfAbsent(key, k-> new MutableInt()).incr();
         }
@@ -1138,8 +1138,8 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onMiscellaneousProcessAdded(SparkListenerMiscellaneousProcessAdded event) {
-        val processInfo = event.info;
-        val proc = getOrCreateOtherProcess(event.processId);
+        var processInfo = event.info;
+        var proc = getOrCreateOtherProcess(event.processId);
         proc.creationTime = event.time;
         proc.processLogs = processInfo.logUrlInfo;
         proc.hostPort = processInfo.hostPort;
@@ -1180,7 +1180,7 @@ public class SparkContextTracker extends SparkEventListener {
 
     @Override
     public void onSQLExecutionEnd(SparkListenerSQLExecutionEnd event) {
-        val executionId = event.executionId;
+        var executionId = event.executionId;
         SqlExecTracker sqlExec = sqlExecOpt(executionId);
         if (null == sqlExec) {
             appMetrics.sparkListenerInvalidEventCount++;

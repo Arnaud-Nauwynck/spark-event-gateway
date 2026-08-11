@@ -44,11 +44,11 @@ public class SparkContextConstants {
     }
 
     public static List<String> jobTagsOf(Map<String,String> props, boolean removeFromMap) {
-        val found = extractPropString(props, SPARK_JOB_TAGS, removeFromMap);
+        var found = extractPropString(props, SPARK_JOB_TAGS, removeFromMap);
         if (found == null) {
             return null;
         }
-        val tmp = LsUtils.filter(List.of(found.split(SPARK_JOB_TAGS_SEP)), x -> !x.isEmpty());
+        var tmp = LsUtils.filter(List.of(found.split(SPARK_JOB_TAGS_SEP)), x -> !x.isEmpty());
         tmp.sort(String::compareTo);
         return tmp;
     }
@@ -90,7 +90,7 @@ public class SparkContextConstants {
         if (props == null) {
             return null;
         }
-        val found = props.get(key);
+        var found = props.get(key);
         if (removeFromMap) {
             props.remove(key);
         }

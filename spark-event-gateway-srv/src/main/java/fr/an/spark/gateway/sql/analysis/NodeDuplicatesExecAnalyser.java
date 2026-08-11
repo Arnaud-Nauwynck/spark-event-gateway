@@ -33,27 +33,27 @@ public class NodeDuplicatesExecAnalyser {
     }
 
     public static NodeDuplicatesWithinSqlExecAnalysisDTO analyseNodeDuplicatesWithinSqlExec(SparkPlanTree planTree) {
-        val nodeAnalyser = new NodeDuplicatesExecAnalyser();
+        var nodeAnalyser = new NodeDuplicatesExecAnalyser();
         // step 1: traverse all nodes to collect node (semanticHash -> compare for equality -> add to RepeatedList count
         nodeAnalyser.recursiveAddNode(planTree.rootNode);
 
         // step 2: collect all entries with same / semantic duplicates
-        val sameDuplicatesEntryDTOs = new ArrayList<NodeEqualSemanticDuplicatesEntryDTO>();
-        for (val entryListByHash : nodeAnalyser.sameNodesByHash.values()) {
-            for (val entry : entryListByHash) {
+        var sameDuplicatesEntryDTOs = new ArrayList<NodeEqualSemanticDuplicatesEntryDTO>();
+        for (var entryListByHash : nodeAnalyser.sameNodesByHash.values()) {
+            for (var entry : entryListByHash) {
                 if (entry.nodes.size() > 1) {
-                    val entryDto = new NodeEqualSemanticDuplicatesEntryDTO(entry.referenceNode.getSemanticHash(),
+                    var entryDto = new NodeEqualSemanticDuplicatesEntryDTO(entry.referenceNode.getSemanticHash(),
                             LsUtils.map(entry.nodes, SparkPlanNode::getNodePathId));
                     sameDuplicatesEntryDTOs.add(entryDto);
                 }
             }
         }
 
-        val semanticDuplicatesEntryDTOs = new ArrayList<NodeEqualSemanticDuplicatesEntryDTO>();
-        for (val entryListByHash : nodeAnalyser.semanticsNodesByHash.values()) {
-            for (val entry : entryListByHash) {
+        var semanticDuplicatesEntryDTOs = new ArrayList<NodeEqualSemanticDuplicatesEntryDTO>();
+        for (var entryListByHash : nodeAnalyser.semanticsNodesByHash.values()) {
+            for (var entry : entryListByHash) {
                 if (entry.nodes.size() > 1) {
-                    val entryDto = new NodeEqualSemanticDuplicatesEntryDTO(entry.referenceNode.getSemanticHash(),
+                    var entryDto = new NodeEqualSemanticDuplicatesEntryDTO(entry.referenceNode.getSemanticHash(),
                             LsUtils.map(entry.nodes, SparkPlanNode::getNodePathId));
                     semanticDuplicatesEntryDTOs.add(entryDto);
                 }
@@ -63,13 +63,13 @@ public class NodeDuplicatesExecAnalyser {
     }
 
     protected void recursiveAddNode(SparkPlanNode node) {
-        val semanticHash = node.getSemanticHash();
+        var semanticHash = node.getSemanticHash();
 
         // TOADD ... first resolve by Exchange as in SparkPlanGraph
 
 
         {
-            val sameCandidates = sameNodesByHash.computeIfAbsent(semanticHash, k -> new ArrayList<>());
+            var sameCandidates = sameNodesByHash.computeIfAbsent(semanticHash, k -> new ArrayList<>());
             NodesByEqualSemanticEntry entry = LsUtils.findFirst(sameCandidates, x -> x.referenceNode.equalsSame(node));
             if (entry == null) {
                 entry = new NodesByEqualSemanticEntry(node);
@@ -78,13 +78,13 @@ public class NodeDuplicatesExecAnalyser {
             entry.nodes.add(node);
             node.sameDuplicatedIndex = entry.nodes.size(); // 1 for first
             if (node.sameDuplicatedIndex != 1) {
-                val firstNode = entry.nodes.getFirst();
+                var firstNode = entry.nodes.getFirst();
                 node.sameDuplicateFirstNode = firstNode;
             }
         }
 
         if (node.sameDuplicatedIndex == 0) { // else already found as same-duplicate
-            val semanticCandidates = semanticsNodesByHash.computeIfAbsent(semanticHash, k -> new ArrayList<>());
+            var semanticCandidates = semanticsNodesByHash.computeIfAbsent(semanticHash, k -> new ArrayList<>());
             NodesByEqualSemanticEntry entry = LsUtils.findFirst(semanticCandidates, x -> x.referenceNode.equalsCanonicalized(node));
             if (entry == null) {
                 entry = new NodesByEqualSemanticEntry(node);
@@ -93,14 +93,14 @@ public class NodeDuplicatesExecAnalyser {
             entry.nodes.add(node);
             node.semanticDuplicatedIndex = entry.nodes.size(); // 1 for first
             if (node.semanticDuplicatedIndex != 1) {
-                val firstNode = entry.nodes.getFirst();
+                var firstNode = entry.nodes.getFirst();
                 node.semanticDuplicateFirstNode = firstNode;
             }
         }
 
-        val childLs = node.getChildren();
+        var childLs = node.getChildren();
         if (childLs != null) {
-            for (val child : childLs) {
+            for (var child : childLs) {
                 // *** recursive child tree ***
                 recursiveAddNode(child);
             }

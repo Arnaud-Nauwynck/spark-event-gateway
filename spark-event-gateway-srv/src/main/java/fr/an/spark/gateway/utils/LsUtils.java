@@ -85,7 +85,7 @@ public class LsUtils {
         List<KeyEntryForCompare<T, K>> ls = map(src, x -> new KeyEntryForCompare<>(keyFunc.apply(x), x));
         ls.sort((l,r)-> {
             @SuppressWarnings("unchecked")
-            val lKey = ((Comparable<K>) l.key);
+            var lKey = ((Comparable<K>) l.key);
             return lKey.compareTo(r.key);
         });
         return map(ls, x -> x.entry);

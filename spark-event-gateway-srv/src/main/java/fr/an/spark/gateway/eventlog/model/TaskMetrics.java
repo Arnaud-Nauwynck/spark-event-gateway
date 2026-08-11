@@ -262,14 +262,14 @@ public class TaskMetrics {
      * care of external accumulator info passed in.
      */
     public static TaskMetrics fromAccumulatorInfos(Collection<AccumulableInfo> infos) {
-        val tm = new TaskMetrics();
-        for(val info : infos) {
+        var tm = new TaskMetrics();
+        for(var info : infos) {
             if (info.name != null && info.update != null) {
-                val name = info.name;
-                val value = info.update;
+                var name = info.name;
+                var value = info.update;
                 if (name.equals(UPDATED_BLOCK_STATUSES)) {
                     @SuppressWarnings({"unchecked", "rawtypes"})
-                    val valueLs = (List<BlockIdStatus>) (List) value;
+                    var valueLs = (List<BlockIdStatus>) (List) value;
                     tm.setUpdatedBlockStatuses(valueLs);
                 } else {
                     // TOADD accumulators on spark-side only ?
@@ -287,11 +287,11 @@ public class TaskMetrics {
 //     * Construct a [[TaskMetrics]] object from a list of accumulator updates, called on driver only.
 //     */
 //    def fromAccumulators(accums: Seq[AccumulatorV2[_, _]]): TaskMetrics = {
-//        val tm = new TaskMetrics
+//        var tm = new TaskMetrics
 //        for (acc <- accums) {
-//            val name = acc.name
+//            var name = acc.name
 //            if (name.isDefined && tm.nameToAccums.contains(name.get)) {
-//                val tmAcc = tm.nameToAccums(name.get).asInstanceOf[AccumulatorV2[Any, Any]]
+//                var tmAcc = tm.nameToAccums(name.get).asInstanceOf[AccumulatorV2[Any, Any]]
 //                tmAcc.metadata = acc.metadata
 //                tmAcc.merge(acc.asInstanceOf[AccumulatorV2[Any, Any]])
 //            } else {

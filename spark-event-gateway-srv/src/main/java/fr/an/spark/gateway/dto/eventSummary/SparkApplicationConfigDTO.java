@@ -70,7 +70,7 @@ public class SparkApplicationConfigDTO {
 
         // TODO remove dynamic properties properties, retained only "config" ones
 
-        val jvmInfo = event.jvmInformation;
+        var jvmInfo = event.jvmInformation;
         this.javaVersion = jvmInfo.get("Java Version");
         this.javaHome = jvmInfo.get("Java Home");
         this.scalaVersion = jvmInfo.get("Scala Version");

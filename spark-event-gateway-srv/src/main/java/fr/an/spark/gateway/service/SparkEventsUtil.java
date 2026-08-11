@@ -17,8 +17,8 @@ import java.util.Iterator;
 public class SparkEventsUtil {
 
     public static SqlExecutionEventsDTO eventsIterToSqlExecutionEventsDTO(Iterator<SparkEvent> eventsIter, long sqlId) {
-        val resEvents = new ArrayList<SparkEvent>(100);
-        val startAppEvents = new ArrayList<SparkEvent>();
+        var resEvents = new ArrayList<SparkEvent>(100);
+        var startAppEvents = new ArrayList<SparkEvent>();
         int eventNum = 1;
         int startSqlEventNum = -1;
         int endSqlEventNum = -1;
@@ -93,7 +93,7 @@ public class SparkEventsUtil {
 
     public static SqlExecTracker replayEventsIter_ForSqlExec(
             Iterator<SparkEvent> eventsIter, long sqlId) {
-        val sparkContextTracker = new SparkContextTracker(sqlExec -> sqlExec.sqlId == sqlId, null, null);
+        var sparkContextTracker = new SparkContextTracker(sqlExec -> sqlExec.sqlId == sqlId, null, null);
         return replayEventsIterUpToSqlExec(eventsIter, sparkContextTracker, sqlId);
     }
 

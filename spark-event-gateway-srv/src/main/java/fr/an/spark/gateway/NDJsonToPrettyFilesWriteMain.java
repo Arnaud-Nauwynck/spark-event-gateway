@@ -17,23 +17,23 @@ public class NDJsonToPrettyFilesWriteMain {
     }
 
     public static void main(String[] args) {
-        val inputArg = // args[0]; 
+        var inputArg = // args[0];
                 "C:/arn/devPerso/spark-event-gateway/spark-event-gateway-srv/data/exec1-insertInto/event-log.ndjson";
         Path inputPath = Paths.get(inputArg);
         Path outputDir = inputPath.getParent().resolve("events");
         if (! Files.exists(outputDir)) {
             //mkdirs()
         }
-        try(val reader = Files.newBufferedReader(inputPath)) {
+        try(var reader = Files.newBufferedReader(inputPath)) {
             int lineNum = 1;
             for(;; lineNum++) {
                 String line = reader.readLine();
                 if (line == null) {
                     break;
                 }
-                val tree = jsonMapper.readTree(line);
-                val eventPath = outputDir.resolve("event"+lineNum +".json");
-                try(val writer = Files.newBufferedWriter(eventPath)) {
+                var tree = jsonMapper.readTree(line);
+                var eventPath = outputDir.resolve("event"+lineNum +".json");
+                try(var writer = Files.newBufferedWriter(eventPath)) {
                     jsonMapper.writeValue(writer, tree);
                 } catch(Exception ex) {
                     System.out.println();

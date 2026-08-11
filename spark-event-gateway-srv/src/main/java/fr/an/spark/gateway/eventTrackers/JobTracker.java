@@ -23,7 +23,7 @@ public class JobTracker {
     public String description;
 
     public long submissionTime;
-    // val stageIds: Seq[Int],
+    // var stageIds: Seq[Int],
     public List<StageTracker> stages;
     public String jobGroup;
     public List<String> jobTags;
@@ -79,11 +79,11 @@ public class JobTracker {
         this.jobId = event.jobId;
 
         List<StageInfo> stageInfos = LsUtils.sortBy(event.stageInfos, x -> x.stageId);
-        val lastStageInfo = (stageInfos.isEmpty())? null : stageInfos.getLast();
+        var lastStageInfo = (stageInfos.isEmpty())? null : stageInfos.getLast();
         this.name = (lastStageInfo != null)? lastStageInfo.name : "";
 
         this.submissionTime = event.time;
-        val eventProps = new LinkedHashMap<>(event.properties);
+        var eventProps = new LinkedHashMap<>(event.properties);
         this.description = SparkContextConstants.jobDescriptionOf(eventProps, true);
         this.jobGroup = SparkContextConstants.jobGroupIdOf(eventProps, true);
         this.jobTags = SparkContextConstants.jobTagsOf(eventProps, true);
@@ -98,7 +98,7 @@ public class JobTracker {
         // output is available from earlier runs.
         // See https://github.com/apache/spark/pull/3009 for a more extensive discussion.
         {
-            val missingStages = LsUtils.filter(event.stageInfos, x -> x.completionTime == null);
+            var missingStages = LsUtils.filter(event.stageInfos, x -> x.completionTime == null);
             this.numTasks = LsUtils.mapSumInt(missingStages, x -> x.numTasks);
         }
 
@@ -151,10 +151,10 @@ public class JobTracker {
         String callSiteShort = null;
         String callSiteLong = null;
         if (! startEvent.stageInfos.isEmpty()) {
-            val lastStageInfo = startEvent.stageInfos.getLast();
+            var lastStageInfo = startEvent.stageInfos.getLast();
             callSiteLong = lastStageInfo.details;
 
-            val rddInfos = lastStageInfo.rddInfos;
+            var rddInfos = lastStageInfo.rddInfos;
             if (!rddInfos.isEmpty()) {
                 callSiteShort = rddInfos.getLast().callSite;
             }

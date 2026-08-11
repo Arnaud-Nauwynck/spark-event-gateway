@@ -124,20 +124,20 @@ public abstract class SparkPlanNode {
             return false;
         }
         for (int i = 0; i < metricsCount; i++) {
-            val leftMetric = this.metricValueHolders.get(i);
-            val rightMetric = node.metricValueHolders.get(i);
+            var leftMetric = this.metricValueHolders.get(i);
+            var rightMetric = node.metricValueHolders.get(i);
             if (! leftMetric.equalsSameTypeAndId(rightMetric)) {
                 return false;
             }
         }
 
-        val leftChildCount = this.children != null ? this.children.size() : 0;
-        val rightChildCount = node.children != null ? node.children.size() : 0;
+        var leftChildCount = this.children != null ? this.children.size() : 0;
+        var rightChildCount = node.children != null ? node.children.size() : 0;
         if (leftChildCount != rightChildCount) return false;
         if (children != null) {
             for (int i = 0; i < leftChildCount; i++) {
-                val leftChild = this.children.get(i);
-                val rightChild = node.children.get(i);
+                var leftChild = this.children.get(i);
+                var rightChild = node.children.get(i);
                 if (!leftChild.equalsSame(rightChild)) return false;
             }
         }
@@ -150,7 +150,7 @@ public abstract class SparkPlanNode {
      * ... this is not handled here, only generic attributes
      */
     protected int buildSemanticHash() {
-        val b = new SemanticHashBuilder();
+        var b = new SemanticHashBuilder();
         b.addChildrenSemanticHashTo(children);
         b.addNodeName(nodeName);
         b.addSimpleString(simpleString);
@@ -162,13 +162,13 @@ public abstract class SparkPlanNode {
         if (semanticHash != node.semanticHash) return false;
         if (!compareBaseNodeCanonicalized(node)) return false;
 
-        val leftChildCount = this.children != null ? this.children.size() : 0;
-        val rightChildCount = node.children != null ? node.children.size() : 0;
+        var leftChildCount = this.children != null ? this.children.size() : 0;
+        var rightChildCount = node.children != null ? node.children.size() : 0;
         if (leftChildCount != rightChildCount) return false;
         if (children != null) {
             for (int i = 0; i < leftChildCount; i++) {
-                val leftChild = this.children.get(i);
-                val rightChild = node.children.get(i);
+                var leftChild = this.children.get(i);
+                var rightChild = node.children.get(i);
                 if (!leftChild.equalsCanonicalized(rightChild)) return false;
             }
         }
@@ -215,7 +215,7 @@ public abstract class SparkPlanNode {
                 return;
             }
             if (metadata.size() == 1) {
-                val e = metadata.entrySet().iterator().next();
+                var e = metadata.entrySet().iterator().next();
                 hashCodeBuilder.append(e.getKey());
                 hashCodeBuilder.append(e.getValue());
             } else {

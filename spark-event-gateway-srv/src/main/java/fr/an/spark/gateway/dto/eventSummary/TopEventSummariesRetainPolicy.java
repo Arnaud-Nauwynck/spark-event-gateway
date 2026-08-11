@@ -31,7 +31,7 @@ public class TopEventSummariesRetainPolicy {
     // -----------------------------------------------------------------------------------------------------------------
 
     public boolean shouldRetainTopLevelJobExecEventSummary(JobTracker job) {
-        val duration = job.duration();
+        var duration = job.duration();
         if (duration < ignoreTopLevelJobMinTimeMs) {
             return false;
         }
@@ -40,7 +40,7 @@ public class TopEventSummariesRetainPolicy {
     }
 
     public boolean shouldRetainSQLExecutionEventSummary(SqlExecTracker sqlExec) {
-        val duration = sqlExec.duration();
+        var duration = sqlExec.duration();
         if (duration < ignoreSQLMinTimeMs) {
             return false;
         }

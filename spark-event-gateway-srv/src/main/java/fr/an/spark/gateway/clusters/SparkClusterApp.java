@@ -71,7 +71,7 @@ public abstract class SparkClusterApp {
 
     public SparkSQLExecutionEventSummaryDTO getSqlExecSummaryEvent(long sqlId) {
         // TODO not efficient!!!
-        val tmpAllSql =  listSparkSqlExecutionEventDTOs();
+        var tmpAllSql =  listSparkSqlExecutionEventDTOs();
         return LsUtils.findFirst(tmpAllSql, sqlExec -> sqlExec.execId == sqlId);
     }
 
@@ -94,7 +94,7 @@ public abstract class SparkClusterApp {
         // internally use getSqlExecutionEvents + rebuild SqlExecTracer !
         Iterator<SparkEvent> eventsIter = getSparkEventsIterator();
         // *** Slow ***
-        val sqlTracker = SparkEventsUtil.replayEventsIter_ForSqlExec(eventsIter, sqlId);
+        var sqlTracker = SparkEventsUtil.replayEventsIter_ForSqlExec(eventsIter, sqlId);
         SparkPlanTree planTree = sqlTracker.getCurrPlanInfoTree();
         return NodeDuplicatesExecAnalyser.analyseNodeDuplicatesWithinSqlExec(planTree);
     }

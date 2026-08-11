@@ -23,32 +23,32 @@ public class LongestEventSummariesRetainBuilder {
     protected final Map<CallSiteTemplatedStringDTO, RetainNByRepeatedDurationBuilder<SparkTopLevelJobExecEventSummaryDTO>> repeatedTopLevelJobDurationSumPerCallSites = new HashMap<>();
 
     public List<RepeatedLongestSqlExecsPerCallSiteDTO> toRepeatedLongestSqlExecsPerCallSites() {
-        val retainRepeatedBuilder = new RetainNByLongestDurationBuilder<RepeatedLongestSqlExecsPerCallSiteDTO>(retainNRepeatedCallSite);
-        for(val e : repeatedSQLDurationSumPerCallSites.entrySet()) {
-            val callSite = e.getKey();
-            val repeatedBuilder = e.getValue();
+        var retainRepeatedBuilder = new RetainNByLongestDurationBuilder<RepeatedLongestSqlExecsPerCallSiteDTO>(retainNRepeatedCallSite);
+        for(var e : repeatedSQLDurationSumPerCallSites.entrySet()) {
+            var callSite = e.getKey();
+            var repeatedBuilder = e.getValue();
             if (repeatedBuilder.count <= 1) {
                 continue;
             }
-            val dto = new RepeatedLongestSqlExecsPerCallSiteDTO(callSite, repeatedBuilder.count, repeatedBuilder.durationSum,
+            var dto = new RepeatedLongestSqlExecsPerCallSiteDTO(callSite, repeatedBuilder.count, repeatedBuilder.durationSum,
                 repeatedBuilder.topNItems(retainNExecsPerRepeatedCallSite));
-            val id = callSite.longTemplateId; // may also use callSite.shortTemplateId
+            var id = callSite.longTemplateId; // may also use callSite.shortTemplateId
             retainRepeatedBuilder.add(new DurationAndIdKey(repeatedBuilder.durationSum, id), dto);
         }
         return new ArrayList<>(retainRepeatedBuilder.items.values());
     }
 
     public List<RepeatedLongestTopLevelJobExecsPerCallSiteDTO> toRepeatedLongestTopLevelJobExecsPerCallSites() {
-        val retainRepeatedBuilder = new RetainNByLongestDurationBuilder<RepeatedLongestTopLevelJobExecsPerCallSiteDTO>(retainNRepeatedCallSite);
-        for(val e : repeatedTopLevelJobDurationSumPerCallSites.entrySet()) {
-            val callSite = e.getKey();
-            val repeatedBuilder = e.getValue();
+        var retainRepeatedBuilder = new RetainNByLongestDurationBuilder<RepeatedLongestTopLevelJobExecsPerCallSiteDTO>(retainNRepeatedCallSite);
+        for(var e : repeatedTopLevelJobDurationSumPerCallSites.entrySet()) {
+            var callSite = e.getKey();
+            var repeatedBuilder = e.getValue();
             if (repeatedBuilder.count <= 1) {
                 continue;
             }
-            val dto = new RepeatedLongestTopLevelJobExecsPerCallSiteDTO(callSite, repeatedBuilder.count, repeatedBuilder.durationSum,
+            var dto = new RepeatedLongestTopLevelJobExecsPerCallSiteDTO(callSite, repeatedBuilder.count, repeatedBuilder.durationSum,
                     repeatedBuilder.topNItems(retainNExecsPerRepeatedCallSite));
-            val id = callSite.longTemplateId; // may also use callSite.shortTemplateId
+            var id = callSite.longTemplateId; // may also use callSite.shortTemplateId
             retainRepeatedBuilder.add(new DurationAndIdKey(repeatedBuilder.durationSum, id), dto);
         }
         return new ArrayList<>(retainRepeatedBuilder.items.values());
@@ -102,7 +102,7 @@ public class LongestEventSummariesRetainBuilder {
         }
 
         public List<T> topNItems(int n) {
-            val ls = new ArrayList<>(retainNBuilder.items.values());
+            var ls = new ArrayList<>(retainNBuilder.items.values());
             return (ls.size() > n)? ls.subList(0, n) : ls;
         }
 
@@ -125,20 +125,20 @@ public class LongestEventSummariesRetainBuilder {
     // -----------------------------------------------------------------------------------------------------------------
 
     public void addSqlExec(SparkSQLExecutionEventSummaryDTO sqlExec) {
-        val durationAndId = new LongestEventSummariesRetainBuilder.DurationAndIdKey(sqlExec.duration, sqlExec.execId);
+        var durationAndId = new LongestEventSummariesRetainBuilder.DurationAndIdKey(sqlExec.duration, sqlExec.execId);
         longestSQLExecs.add(durationAndId, sqlExec);
 
-        val callSiteKey = sqlExec.callSiteTemplated;
+        var callSiteKey = sqlExec.callSiteTemplated;
         repeatedSQLDurationSumPerCallSites.computeIfAbsent(callSiteKey,
                 k -> new LongestEventSummariesRetainBuilder.RetainNByRepeatedDurationBuilder<>(retainNRepeatedCallSite)
         ).add(durationAndId, sqlExec);
     }
 
     public void addJobExec(SparkTopLevelJobExecEventSummaryDTO job) {
-        val durationAndId = new DurationAndIdKey(job.duration, job.jobId);
+        var durationAndId = new DurationAndIdKey(job.duration, job.jobId);
         longestTopLevelJobExecs.add(durationAndId, job);
 
-        val callSiteKey = job.callSiteTemplated;
+        var callSiteKey = job.callSiteTemplated;
         repeatedTopLevelJobDurationSumPerCallSites.computeIfAbsent(callSiteKey,
                 k -> new RetainNByRepeatedDurationBuilder<>(retainNRepeatedCallSite)
         ).add(durationAndId, job);

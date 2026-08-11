@@ -54,7 +54,7 @@ public class TemplateStringDictionary {
     // -----------------------------------------------------------------------------------------------------------------
 
     public String getTemplateById(int id) {
-        val entry = entryById.get(id);
+        var entry = entryById.get(id);
         if (entry == null) {
             return null; // should not occur
         }
@@ -85,7 +85,7 @@ public class TemplateStringDictionary {
         String text = src.text;
         TemplateStringEntry found = entryById.get(id);
         if (found == null) {
-            val entry = new TemplateStringEntry(id, text);
+            var entry = new TemplateStringEntry(id, text);
             entryById.put(id, entry);
             entryByTemplateKey.put(text, entry);
         }
