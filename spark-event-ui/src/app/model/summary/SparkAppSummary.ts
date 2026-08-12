@@ -1,4 +1,5 @@
 import {
+  K8sPodEventSummaryDTO,
   RepeatedLongestSqlExecsPerCallSiteDTO,
   RepeatedLongestTopLevelJobExecsPerCallSiteDTO, SparkApplicationConfigDTO, SparkAppMetricsDTO, SparkAppSummaryDTO
 } from '../../rest';
@@ -75,13 +76,16 @@ export class SparkAppSummary {
   repeatedLongestSqlExecsPerCallSites: RepeatedLongestSqlExecsPerCallSite[] = [];
   repeatedLongestTopLevelExecsPerCallSites: RepeatedLongestTopLevelExecsPerCallSite[] = [];
 
+  recentPodEvents: K8sPodEventSummaryDTO[] = [];
+
   constructor(clusterName: string, sparkAppName: string,
               sparkAppConfig: SparkApplicationConfigDTO,
               appMetrics: SparkAppMetricsDTO,
               longestSqlExecs: SparkSQLExecutionEventSummary[],
               longestTopLevelJobExecs: SparkTopLevelJobExecEventSummary[],
               repeatedLongestSqlExecsPerCallSites: RepeatedLongestSqlExecsPerCallSite[],
-              repeatedLongestTopLevelExecsPerCallSites: RepeatedLongestTopLevelExecsPerCallSite[]
+              repeatedLongestTopLevelExecsPerCallSites: RepeatedLongestTopLevelExecsPerCallSite[],
+              recentPodEvents: K8sPodEventSummaryDTO[] = []
               ) {
     this.clusterName = clusterName;
     this.sparkAppName = sparkAppName;
@@ -91,6 +95,7 @@ export class SparkAppSummary {
     this.longestTopLevelJobExecs = longestTopLevelJobExecs;
     this.repeatedLongestSqlExecsPerCallSites = repeatedLongestSqlExecsPerCallSites;
     this.repeatedLongestTopLevelExecsPerCallSites = repeatedLongestTopLevelExecsPerCallSites;
+    this.recentPodEvents = recentPodEvents;
   }
 
   static fromDTO(src: SparkAppSummaryDTO): SparkAppSummary {
@@ -120,7 +125,8 @@ export class SparkAppSummary {
     return new SparkAppSummary(src.clusterName!, src.sparkAppName!, src.sparkAppConfig!, src.appMetrics!,
       longestSqlExecs, longestTopLevelJobExecs,
       repeatedLongestSqlExecsPerCallSites,
-      repeatedLongestTopLevelJobExecsPerCallSites);
+      repeatedLongestTopLevelJobExecsPerCallSites,
+      src.recentPodEvents ?? []);
   }
 
   sqlExecSummaryById(execId: number): SparkSQLExecutionEventSummary|undefined {

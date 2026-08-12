@@ -14,6 +14,7 @@ export * from './fetchFailed';
 export * from './findByNum200Response';
 export * from './inputMetrics';
 export * from './jobResult';
+export * from './k8sPodEventSummaryDTO';
 export * from './metricValueHolderSummary';
 export * from './metrics';
 export * from './newCallSiteLongTemplateEventSummaryDTO';

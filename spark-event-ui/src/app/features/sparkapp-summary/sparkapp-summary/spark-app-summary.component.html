@@ -73,5 +73,17 @@
     </div>
   }
 
+  @if (model.recentPodEvents && model.recentPodEvents.length !== 0) {
+    <div class="row">
+      <app-label-checkbox class="col-md-2" label="{{model.recentPodEvents.length}} K8s Pod Events" [(checked)]="showPodEvents" />
+    </div>
+    @if (showPodEvents) {
+      <div class="row">
+        <app-k8s-pod-events-table class="col-md-12" [heightStyle]="'300px'"
+                                  [items]="model.recentPodEvents" />
+      </div>
+    }
+  }
+
 
 </div>

@@ -9,6 +9,7 @@ import {SparkSqlSummaryTableComponent} from '../sql/spark-sql-summary-table.comp
 import {SparkJobSummaryTableComponent} from '../job/spark-job-summary-table.component';
 import {SparkAppConfigComponent} from './spark-app-config.component';
 import {SparkAppMetricsEventLogCountersComponent} from './spark-app-metrics-event-log-counters.component';
+import {K8sPodEventsTableComponent} from './k8s-pod-events-table.component';
 
 
 @Component({
@@ -18,6 +19,7 @@ import {SparkAppMetricsEventLogCountersComponent} from './spark-app-metrics-even
     AppBreadcrumbComponent,
     SparkAppMetricsEventLogCountersComponent, TaskMetricsComponent,
     SparkSqlSummaryTableComponent, SparkJobSummaryTableComponent,
+    K8sPodEventsTableComponent,
   ],
   templateUrl: './spark-app-summary.component.html',
   standalone: true
@@ -33,6 +35,8 @@ export class SparkAppSummaryComponent {
 
   protected showLongestSql = true;
   protected showLongestTopLevelJob = true;
+
+  protected showPodEvents = false;
 
 
 }

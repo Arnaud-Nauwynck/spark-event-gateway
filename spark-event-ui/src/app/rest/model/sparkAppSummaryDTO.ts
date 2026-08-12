@@ -8,6 +8,7 @@
  * Do not edit the class manually.
  */
 import { SparkEnvironmentUpdateEventSummaryDTO } from './sparkEnvironmentUpdateEventSummaryDTO';
+import { K8sPodEventSummaryDTO } from './k8sPodEventSummaryDTO';
 import { SparkAppMetricsDTO } from './sparkAppMetricsDTO';
 import { SparkApplicationStartEventSummaryDTO } from './sparkApplicationStartEventSummaryDTO';
 import { SparkTopLevelJobExecEventSummaryDTO } from './sparkTopLevelJobExecEventSummaryDTO';
@@ -36,5 +37,6 @@ export interface SparkAppSummaryDTO {
     repeatedLongestSqlExecsPerCallSites?: Array<RepeatedLongestSqlExecsPerCallSiteDTO>;
     repeatedLongestTopLevelJobExecsPerCallSites?: Array<RepeatedLongestTopLevelJobExecsPerCallSiteDTO>;
     templateDictionariesEntries?: TemplateDictionariesEntriesDTO;
+    recentPodEvents?: Array<K8sPodEventSummaryDTO>;
 }
 
