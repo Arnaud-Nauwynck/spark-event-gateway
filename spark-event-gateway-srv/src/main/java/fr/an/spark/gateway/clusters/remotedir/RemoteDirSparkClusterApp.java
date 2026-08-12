@@ -2,6 +2,7 @@ package fr.an.spark.gateway.clusters.remotedir;
 
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
+import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.SparkEventFileSummary;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkEventSummaryDTO;
@@ -40,7 +41,7 @@ public class RemoteDirSparkClusterApp extends SparkClusterApp {
     // -----------------------------------------------------------------------------------------------------------------
 
     public RemoteDirSparkClusterApp(SparkCluster cluster, String appName, AbstractRemoteDir appDir) {
-        super(cluster, appName);
+        super(cluster, new SparkClusterAppKey(cluster.clusterName, appName));
         this.appDir = appDir;
     }
 

@@ -2,6 +2,7 @@ package fr.an.spark.gateway.clusters.localdir;
 
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
+import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.SparkEventFileSummary;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteFile;
 import fr.an.spark.gateway.clusters.remotedir.LocalRemoteDir;
@@ -57,7 +58,7 @@ public class LocalSparkApp extends SparkClusterApp {
     }
 
     public LocalSparkApp(SparkCluster cluster, String appName, LocalRemoteDir appDir, Long driverProcessId) {
-        super(cluster, appName);
+        super(cluster, new SparkClusterAppKey(cluster.clusterName, appName));
         this.appDir = appDir;
         this.driverProcessId = driverProcessId;
     }

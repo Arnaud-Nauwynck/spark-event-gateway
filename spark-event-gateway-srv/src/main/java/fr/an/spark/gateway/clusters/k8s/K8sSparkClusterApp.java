@@ -2,6 +2,7 @@ package fr.an.spark.gateway.clusters.k8s;
 
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
+import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.SparkEventFileSummary;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationStatus;
@@ -21,7 +22,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -66,10 +69,21 @@ public class K8sSparkClusterApp extends SparkClusterApp {
     /** k8s status.executorState : podName -> executor state. */
     private volatile Map<String, SparkApplicationStatus.ExecutorState> executorPodStates = Map.of();
 
+    private static final int MAX_RETAINED_POD_EVENTS = 200;
+
+    /** podName -> latest Pod snapshot (phase/conditions/containerStatuses/requests+limits/nodeName), from the Pods Informer. */
+    private final Map<String, K8sPodInfo> podInfos = new LinkedHashMap<>();
+
+    /** nodeName -> latest Node snapshot, resolved (via podInfos' nodeName) for nodes currently hosting one of this app's pods. */
+    private final Map<String, K8sNodeInfo> nodeInfos = new LinkedHashMap<>();
+
+    /** bounded, most-recent-last, list of k8s Events referencing one of this app's pods. */
+    private final Deque<K8sPodEventInfo> recentPodEvents = new ArrayDeque<>();
+
     // -----------------------------------------------------------------------------------------------------------------
 
-    public K8sSparkClusterApp(SparkCluster cluster, String appName, AbstractRemoteDir appDir) {
-        super(cluster, appName);
+    public K8sSparkClusterApp(SparkCluster cluster, SparkClusterAppKey appKey, AbstractRemoteDir appDir) {
+        super(cluster, appKey);
         this.appDir = appDir;
     }
 
@@ -95,6 +109,18 @@ public class K8sSparkClusterApp extends SparkClusterApp {
         this.appDir = appDir;
     }
 
+    public synchronized Map<String, K8sPodInfo> getPodInfos() {
+        return Map.copyOf(podInfos);
+    }
+
+    public synchronized Map<String, K8sNodeInfo> getNodeInfos() {
+        return Map.copyOf(nodeInfos);
+    }
+
+    public synchronized List<K8sPodEventInfo> getRecentPodEvents() {
+        return List.copyOf(recentPodEvents);
+    }
+
     /**
      * Called by {@code K8sSparkCluster}'s SparkApplication Informer whenever the CRD is added/updated,
      * to synchronize k8s-sourced state onto this app (applicationId, state, per-executor-pod state).
@@ -116,6 +142,42 @@ public class K8sSparkClusterApp extends SparkClusterApp {
         this.executorPodStates = (status.getExecutorState() != null)
                 ? new LinkedHashMap<>(status.getExecutorState())
                 : Map.of();
+    }
+
+    /**
+     * Called by {@code K8sSparkCluster}'s Pods Informer whenever one of this app's driver/executor
+     * pods (matched via the spark-operator {@code app-name} label) is added/updated.
+     */
+    public synchronized void syncPod(K8sPodInfo podInfo) {
+        podInfos.put(podInfo.getPodName(), podInfo);
+    }
+
+    /** Called by {@code K8sSparkCluster}'s Pods Informer when one of this app's pods is deleted. */
+    public synchronized void removePod(String podName) {
+        podInfos.remove(podName);
+    }
+
+    /**
+     * Called by {@code K8sSparkCluster}'s Nodes Informer to keep the snapshot of nodes currently
+     * hosting one of this app's pods up to date.
+     */
+    public synchronized void syncNode(K8sNodeInfo nodeInfo) {
+        boolean hostsThisApp = podInfos.values().stream()
+                .anyMatch(p -> nodeInfo.getNodeName().equals(p.getNodeName()));
+        if (hostsThisApp) {
+            nodeInfos.put(nodeInfo.getNodeName(), nodeInfo);
+        }
+    }
+
+    /**
+     * Called by {@code K8sSparkCluster}'s Events Informer whenever a k8s Event references one of
+     * this app's pods. Retains only the last {@link #MAX_RETAINED_POD_EVENTS} events.
+     */
+    public synchronized void addPodEvent(K8sPodEventInfo podEvent) {
+        recentPodEvents.addLast(podEvent);
+        while (recentPodEvents.size() > MAX_RETAINED_POD_EVENTS) {
+            recentPodEvents.removeFirst();
+        }
     }
 
     private List<AbstractRemoteFile> listEventFiles() {

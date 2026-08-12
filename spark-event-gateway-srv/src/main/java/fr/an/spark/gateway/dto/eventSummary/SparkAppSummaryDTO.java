@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.dto.eventSummary;
 
+import fr.an.spark.gateway.dto.clusters.K8sPodEventSummaryDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkEventSummaryDTO.*;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
@@ -35,6 +36,9 @@ public class SparkAppSummaryDTO {
     public List<RepeatedLongestTopLevelJobExecsPerCallSiteDTO> repeatedLongestTopLevelJobExecsPerCallSites;
 
     public TemplateDictionariesEntriesDTO templateDictionariesEntries;
+
+    /** recent k8s Events referencing this app's driver/executor pods, if running on a K8sSparkCluster. */
+    public List<K8sPodEventSummaryDTO> recentPodEvents;
 
     @NoArgsConstructor @AllArgsConstructor
     public static class RepeatedLongestSqlExecsPerCallSiteDTO {

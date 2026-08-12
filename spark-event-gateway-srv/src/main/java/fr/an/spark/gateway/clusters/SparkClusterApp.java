@@ -21,10 +21,10 @@ import java.util.function.Predicate;
 public abstract class SparkClusterApp {
 
     public final SparkCluster cluster;
-    public final String appName;
+    public final SparkClusterAppKey appKey;
 
     public final String clusterName;
-    public final SparkClusterAppKey appKey;
+    public final String appName;
 
     protected SparkAppSummaryDTO cachedAppSummary;
 
@@ -35,11 +35,11 @@ public abstract class SparkClusterApp {
 
     // -----------------------------------------------------------------------------------------------------------------
 
-    public SparkClusterApp(SparkCluster cluster, String appName) {
+    public SparkClusterApp(SparkCluster cluster, SparkClusterAppKey appKey) {
         this.cluster = Objects.requireNonNull(cluster);
-        this.appName = Objects.requireNonNull(appName);
-        this.clusterName = cluster.clusterName;
-        this.appKey = new SparkClusterAppKey(cluster.clusterName, appName);
+        this.appKey = Objects.requireNonNull(appKey);
+        this.clusterName = appKey.clusterName;
+        this.appName = appKey.appName;
     }
 
     // -----------------------------------------------------------------------------------------------------------------

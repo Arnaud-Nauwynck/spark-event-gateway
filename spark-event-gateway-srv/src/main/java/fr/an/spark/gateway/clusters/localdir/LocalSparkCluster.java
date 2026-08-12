@@ -2,6 +2,7 @@ package fr.an.spark.gateway.clusters.localdir;
 
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
+import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.remotedir.LocalRemoteDir;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
 import lombok.extern.slf4j.Slf4j;
@@ -48,18 +49,19 @@ public class LocalSparkCluster extends SparkCluster {
                 // rescan list of spark app names
                 List<String> appDirNames = sourceLocalDir.listChildDirNames();
 
-                Set<String> remainAppNames = new HashSet<>(_cachedApps.keySet());
+                Set<SparkClusterAppKey> remainAppKeys = new HashSet<>(_cachedApps.keySet());
                 for (String sparkAppName : appDirNames) {
-                    remainAppNames.remove(sparkAppName);
-                    var app = _cachedApps.computeIfAbsent(sparkAppName,
+                    var appKey = new SparkClusterAppKey(clusterName, sparkAppName);
+                    remainAppKeys.remove(appKey);
+                    var app = _cachedApps.computeIfAbsent(appKey,
                             k -> new LocalSparkApp(this, sparkAppName, sourceLocalDir.child(sparkAppName)));
                     app.toAppSummaryDTO(); // eager load
                 }
 
                 // maybe remove cachedApp that are no longer present
-                if (!remainAppNames.isEmpty()) {
-                    for (var remainAppName : remainAppNames) {
-                        _cachedApps.remove(remainAppName);
+                if (!remainAppKeys.isEmpty()) {
+                    for (var remainAppKey : remainAppKeys) {
+                        _cachedApps.remove(remainAppKey);
                     }
                 }
                 this.lastScanAppListsTime = now;

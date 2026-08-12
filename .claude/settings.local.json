@@ -6,7 +6,10 @@
       "mcp__javalens__get_diagnostics",
       "Bash(mvn -q -o compile)",
       "Bash(java -version)",
-      "Bash(mvn -version)"
+      "Bash(mvn -version)",
+      "Bash(mkdir -p /tmp/fab8check)",
+      "Read(//tmp/**)",
+      "Bash(timeout 30 unzip -l 'C:\\\\Users\\\\arnaud/.m2/repository/io/fabric8/kubernetes-client/6.13.5/kubernetes-client-6.13.5.jar')"
     ]
   }
 }

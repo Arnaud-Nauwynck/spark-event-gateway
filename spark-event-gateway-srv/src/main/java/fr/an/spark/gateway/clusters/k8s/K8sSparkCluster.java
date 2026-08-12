@@ -3,12 +3,16 @@ package fr.an.spark.gateway.clusters.k8s;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
+import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationList;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
+import io.fabric8.kubernetes.api.model.Event;
+import io.fabric8.kubernetes.api.model.Node;
+import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
@@ -18,7 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.hadoop.conf.Configuration;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -34,12 +40,22 @@ import java.util.Objects;
 @Slf4j
 public class K8sSparkCluster extends SparkCluster {
 
+    /** label set by the kubeflow spark-operator on driver/executor pods it creates, valued with the owning SparkApplication's name. */
+    public static final String LABEL_SPARK_APP_NAME = "sparkoperator.k8s.io/app-name";
+
     protected final KubernetesClient k8sClient;
     protected final String k8sNamespace;
 
     protected final AbstractRemoteDir eventLogDir;
 
     protected final SharedIndexInformer<SparkApplication> sparkApplicationInformer;
+    protected final SharedIndexInformer<Pod> podInformer;
+    protected final SharedIndexInformer<Event> eventInformer;
+    protected final SharedIndexInformer<Node> nodeInformer;
+
+    /** cluster-wide (not per-app) nodeName -> latest Node snapshot, from the Nodes Informer. */
+    // @GuardedBy("appListLock")
+    protected final Map<String, K8sNodeInfo> _cachedNodes = new LinkedHashMap<>();
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -53,6 +69,9 @@ public class K8sSparkCluster extends SparkCluster {
         this.eventLogDir = createEventLogDir(eventLogDirUri, src);
 
         this.sparkApplicationInformer = createSparkApplicationInformer();
+        this.podInformer = createPodInformer();
+        this.eventInformer = createEventInformer();
+        this.nodeInformer = createNodeInformer();
     }
 
     protected SharedIndexInformer<SparkApplication> createSparkApplicationInformer() {
@@ -80,9 +99,10 @@ public class K8sSparkCluster extends SparkCluster {
 
     protected void onSparkApplicationAddOrUpdate(SparkApplication resource) {
         String sparkAppName = resource.getMetadata().getName();
+        var appKey = new SparkClusterAppKey(clusterName, sparkAppName);
         synchronized (appListLock) {
-            var app = (K8sSparkClusterApp) _cachedApps.computeIfAbsent(sparkAppName,
-                    k -> new K8sSparkClusterApp(this, sparkAppName, eventLogDir.child(sparkAppName)));
+            var app = (K8sSparkClusterApp) _cachedApps.computeIfAbsent(appKey,
+                    k -> new K8sSparkClusterApp(this, appKey, eventLogDir.child(sparkAppName)));
             app.syncFromK8sResource(resource);
         }
         log.debug("SparkApplication {} added/updated in cluster {}", sparkAppName, clusterName);
@@ -93,6 +113,170 @@ public class K8sSparkCluster extends SparkCluster {
         // NB: keep the cached app around (its event logs may still be readable/useful after
         // the SparkApplication CR is deleted), just no k8s-sourced state will be refreshed for it.
         log.debug("SparkApplication {} deleted in cluster {}", sparkAppName, clusterName);
+    }
+
+    // Pods Informer: enriches K8sSparkClusterApp with driver/executor pod phase, conditions,
+    // container statuses, resource requests/limits, and assigned node.
+    // -----------------------------------------------------------------------------------------------------------------
+
+    protected SharedIndexInformer<Pod> createPodInformer() {
+        var client = k8sClient.pods();
+        var operation = (k8sNamespace != null) ? client.inNamespace(k8sNamespace) : client.inAnyNamespace();
+        SharedIndexInformer<Pod> informer = operation.withLabel(LABEL_SPARK_APP_NAME).inform(new ResourceEventHandler<Pod>() {
+            @Override
+            public void onAdd(Pod obj) {
+                onPodAddOrUpdate(obj);
+            }
+
+            @Override
+            public void onUpdate(Pod oldObj, Pod newObj) {
+                onPodAddOrUpdate(newObj);
+            }
+
+            @Override
+            public void onDelete(Pod obj, boolean deletedFinalStateUnknown) {
+                onPodDelete(obj);
+            }
+        });
+        informer.start();
+        return informer;
+    }
+
+    protected void onPodAddOrUpdate(Pod pod) {
+        String sparkAppName = podSparkAppName(pod);
+        if (sparkAppName == null) {
+            return; // not a spark-operator managed pod, should not occur given the informer's label selector
+        }
+        var app = findCachedApp(sparkAppName);
+        if (app == null) {
+            return; // pod event raced ahead of the SparkApplication Informer; will be retried on next pod update
+        }
+        app.syncPod(new K8sPodInfo(pod));
+    }
+
+    protected void onPodDelete(Pod pod) {
+        String sparkAppName = podSparkAppName(pod);
+        if (sparkAppName == null || pod.getMetadata() == null) {
+            return;
+        }
+        var app = findCachedApp(sparkAppName);
+        if (app != null) {
+            app.removePod(pod.getMetadata().getName());
+        }
+    }
+
+    private static String podSparkAppName(Pod pod) {
+        return pod.getMetadata() != null && pod.getMetadata().getLabels() != null
+                ? pod.getMetadata().getLabels().get(LABEL_SPARK_APP_NAME)
+                : null;
+    }
+
+    private K8sSparkClusterApp findCachedApp(String sparkAppName) {
+        synchronized (appListLock) {
+            for (var app : _cachedApps.values()) {
+                if (app.appName.equals(sparkAppName)) {
+                    return (K8sSparkClusterApp) app;
+                }
+            }
+            return null;
+        }
+    }
+
+    // Events Informer: enriches K8sSparkClusterApp with recent k8s Events (ex: FailedScheduling,
+    // OOMKilled, ImagePullBackOff, ...) referencing one of its driver/executor pods.
+    // -----------------------------------------------------------------------------------------------------------------
+
+    protected SharedIndexInformer<Event> createEventInformer() {
+        var client = k8sClient.v1().events();
+        var operation = (k8sNamespace != null) ? client.inNamespace(k8sNamespace) : client.inAnyNamespace();
+        SharedIndexInformer<Event> informer = operation.inform(new ResourceEventHandler<Event>() {
+            @Override
+            public void onAdd(Event obj) {
+                onEventAddOrUpdate(obj);
+            }
+
+            @Override
+            public void onUpdate(Event oldObj, Event newObj) {
+                onEventAddOrUpdate(newObj);
+            }
+
+            @Override
+            public void onDelete(Event obj, boolean deletedFinalStateUnknown) {
+                // no-op: events are transient, retained events are pruned by count on K8sSparkClusterApp
+            }
+        });
+        informer.start();
+        return informer;
+    }
+
+    protected void onEventAddOrUpdate(Event event) {
+        var involvedObject = event.getInvolvedObject();
+        if (involvedObject == null || !"Pod".equals(involvedObject.getKind())) {
+            return;
+        }
+        String podName = involvedObject.getName();
+        // NB: the Events Informer is not label-selected (Events don't carry the source Pod's labels),
+        // so resolve the owning app by matching the involved pod name against each cached app's known pods.
+        K8sSparkClusterApp app = findCachedAppByPodName(podName);
+        if (app != null) {
+            app.addPodEvent(new K8sPodEventInfo(event));
+        }
+    }
+
+    private K8sSparkClusterApp findCachedAppByPodName(String podName) {
+        synchronized (appListLock) {
+            for (var app : _cachedApps.values()) {
+                var k8sApp = (K8sSparkClusterApp) app;
+                if (k8sApp.getPodInfos().containsKey(podName)) {
+                    return k8sApp;
+                }
+            }
+            return null;
+        }
+    }
+
+    // Nodes Informer: cluster-wide (not per-app) node capacity/allocatable/conditions, resolved
+    // onto each K8sSparkClusterApp currently running on that node.
+    // -----------------------------------------------------------------------------------------------------------------
+
+    protected SharedIndexInformer<Node> createNodeInformer() {
+        SharedIndexInformer<Node> informer = k8sClient.nodes().inform(new ResourceEventHandler<Node>() {
+            @Override
+            public void onAdd(Node obj) {
+                onNodeAddOrUpdate(obj);
+            }
+
+            @Override
+            public void onUpdate(Node oldObj, Node newObj) {
+                onNodeAddOrUpdate(newObj);
+            }
+
+            @Override
+            public void onDelete(Node obj, boolean deletedFinalStateUnknown) {
+                onNodeDelete(obj);
+            }
+        });
+        informer.start();
+        return informer;
+    }
+
+    protected void onNodeAddOrUpdate(Node node) {
+        var nodeInfo = new K8sNodeInfo(node);
+        synchronized (appListLock) {
+            _cachedNodes.put(nodeInfo.getNodeName(), nodeInfo);
+            for (var app : _cachedApps.values()) {
+                ((K8sSparkClusterApp) app).syncNode(nodeInfo);
+            }
+        }
+    }
+
+    protected void onNodeDelete(Node node) {
+        if (node.getMetadata() == null) {
+            return;
+        }
+        synchronized (appListLock) {
+            _cachedNodes.remove(node.getMetadata().getName());
+        }
     }
 
     protected static AbstractRemoteDir createEventLogDir(String eventLogDirUri, SparkClusterConfProperties src) {
@@ -143,6 +327,9 @@ public class K8sSparkCluster extends SparkCluster {
 
     public void close() {
         sparkApplicationInformer.close();
+        podInformer.close();
+        eventInformer.close();
+        nodeInformer.close();
         k8sClient.close();
     }
 
