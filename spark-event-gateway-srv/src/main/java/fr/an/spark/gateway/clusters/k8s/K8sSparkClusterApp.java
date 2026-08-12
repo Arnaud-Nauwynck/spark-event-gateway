@@ -3,6 +3,8 @@ package fr.an.spark.gateway.clusters.k8s;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.SparkEventFileSummary;
+import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
+import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationStatus;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteFile;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
@@ -21,6 +23,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -28,10 +31,14 @@ import java.util.NoSuchElementException;
 import java.util.Queue;
 
 /**
- * {@link SparkClusterApp} implementation for a Spark app running on Kubernetes, whose event
- * logs live in a shared history dir (typically hdfs://, s3a://, abfss://, ...). All Dir/File
- * reading is delegated to the {@link AbstractRemoteDir} / {@link AbstractRemoteFile} abstraction,
- * rather than using java.io.File or a specific storage SDK directly.
+ * {@link SparkClusterApp} implementation for a Spark app running on Kubernetes. Two independent
+ * sources feed this object's state:
+ * <ul>
+ *   <li>the k8s {@code SparkApplication} custom resource (via {@code K8sSparkCluster}'s Informer),
+ *       giving near-realtime {@link #applicationId}, {@link #state}, {@link #executorPodStates};</li>
+ *   <li>the Spark event logs themselves, read lazily through {@link AbstractRemoteDir} /
+ *       {@link AbstractRemoteFile} (event-log dir may only appear/be complete once the app finishes).</li>
+ * </ul>
  */
 @Slf4j
 public class K8sSparkClusterApp extends SparkClusterApp {
@@ -39,30 +46,76 @@ public class K8sSparkClusterApp extends SparkClusterApp {
     private static final String SPARK_APP_SUMMARY_SUFFIX = "-sparkapp-summary.json";
     private static final String SPARK_EVENT_SUMMARIES_SUFFIX = "-sparkevent-summaries.json";
 
-    private final AbstractRemoteDir appDir;
+    private volatile AbstractRemoteDir appDir;
 
     /**
-     * identifier of the k8s driver pod that produced/owns this app's event logs, if known.
-     * Not used yet, reserved for future features (ex: checking pod liveness, fetching live logs, ...).
+     * name of the k8s namespace/resource this app's SparkApplication CRD lives in, if discovered
+     * via the Informer. Null if this app was only discovered by scanning the event-log dir.
      */
-    private final String driverPodName;
+    private volatile String k8sNamespace;
+
+    /** k8s status.sparkApplicationId, once the driver has started and reported it. */
+    private volatile String applicationId;
+
+    /** k8s status.applicationState.state, ex: SUBMITTED, RUNNING, COMPLETED, FAILED. */
+    private volatile SparkApplicationStatus.ApplicationStateType state;
+
+    /** k8s status.driverInfo.podName. */
+    private volatile String driverPodName;
+
+    /** k8s status.executorState : podName -> executor state. */
+    private volatile Map<String, SparkApplicationStatus.ExecutorState> executorPodStates = Map.of();
 
     // -----------------------------------------------------------------------------------------------------------------
 
     public K8sSparkClusterApp(SparkCluster cluster, String appName, AbstractRemoteDir appDir) {
-        this(cluster, appName, appDir, null);
-    }
-
-    public K8sSparkClusterApp(SparkCluster cluster, String appName, AbstractRemoteDir appDir, String driverPodName) {
         super(cluster, appName);
         this.appDir = appDir;
-        this.driverPodName = driverPodName;
     }
 
     // -----------------------------------------------------------------------------------------------------------------
 
     public String getDriverPodName() {
         return driverPodName;
+    }
+
+    public String getApplicationId() {
+        return applicationId;
+    }
+
+    public SparkApplicationStatus.ApplicationStateType getState() {
+        return state;
+    }
+
+    public Map<String, SparkApplicationStatus.ExecutorState> getExecutorPodStates() {
+        return executorPodStates;
+    }
+
+    public void setAppDir(AbstractRemoteDir appDir) {
+        this.appDir = appDir;
+    }
+
+    /**
+     * Called by {@code K8sSparkCluster}'s SparkApplication Informer whenever the CRD is added/updated,
+     * to synchronize k8s-sourced state onto this app (applicationId, state, per-executor-pod state).
+     * Does not touch anything derived from Spark event logs.
+     */
+    public synchronized void syncFromK8sResource(SparkApplication resource) {
+        this.k8sNamespace = resource.getMetadata() != null ? resource.getMetadata().getNamespace() : null;
+        var status = resource.getStatus();
+        if (status == null) {
+            this.applicationId = null;
+            this.state = null;
+            this.driverPodName = null;
+            this.executorPodStates = Map.of();
+            return;
+        }
+        this.applicationId = status.getSparkApplicationId();
+        this.state = (status.getApplicationState() != null) ? status.getApplicationState().getState() : null;
+        this.driverPodName = (status.getDriverInfo() != null) ? status.getDriverInfo().getPodName() : null;
+        this.executorPodStates = (status.getExecutorState() != null)
+                ? new LinkedHashMap<>(status.getExecutorState())
+                : Map.of();
     }
 
     private List<AbstractRemoteFile> listEventFiles() {

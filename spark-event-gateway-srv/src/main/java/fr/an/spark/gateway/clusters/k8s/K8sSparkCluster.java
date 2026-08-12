@@ -3,6 +3,8 @@ package fr.an.spark.gateway.clusters.k8s;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
+import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
+import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationList;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
@@ -10,22 +12,24 @@ import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClus
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import io.fabric8.kubernetes.client.informers.ResourceEventHandler;
+import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hadoop.conf.Configuration;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
- * SparkCluster reading Spark event logs from a history dir (typically hdfs://, s3a://, abfss://, ...)
- * shared by Spark applications running on a Kubernetes cluster. The fabric8 {@link KubernetesClient}
- * is kept for cluster/pod metadata (ex: future use, checking running drivers), while the event
- * log files themselves are read through the generic {@link AbstractRemoteDir} abstraction
- * (backed by {@link HadoopRemoteDir} for hdfs://, s3a://, ..., or an Azure Data Lake Storage
- * Gen2 implementation for abfs://, abfss://).
+ * SparkCluster tracking Spark applications submitted to a Kubernetes cluster via the
+ * kubeflow spark-operator {@code SparkApplication} CRD. A fabric8 {@link SharedIndexInformer}
+ * watches SparkApplication resources in real time and synchronizes each corresponding
+ * {@link K8sSparkClusterApp}'s k8s-sourced state (applicationId, application state, per-executor-pod
+ * state). Spark event logs (read from a shared history dir, typically hdfs://, s3a://, abfss://, ...)
+ * are read lazily through the generic {@link AbstractRemoteDir} abstraction (backed by
+ * {@link HadoopRemoteDir} for hdfs://, s3a://, ..., or an Azure Data Lake Storage Gen2 implementation
+ * for abfs://, abfss://), and only enrich the app model further once its event logs exist.
  */
 @Slf4j
 public class K8sSparkCluster extends SparkCluster {
@@ -35,10 +39,7 @@ public class K8sSparkCluster extends SparkCluster {
 
     protected final AbstractRemoteDir eventLogDir;
 
-    // @GuardedBy("appListLock")
-    protected long lastScanAppListsTime;
-    // @GuardedBy("appListLock")
-    protected long maxCachedAppsAgeMillis = 60_000;
+    protected final SharedIndexInformer<SparkApplication> sparkApplicationInformer;
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -50,6 +51,48 @@ public class K8sSparkCluster extends SparkCluster {
         String eventLogDirUri = Objects.requireNonNull(src.getEventLogDirUri(),
                 "eventLogDirUri is required for Spark Cluster type SparkEventLogDir_K8s: " + clusterName);
         this.eventLogDir = createEventLogDir(eventLogDirUri, src);
+
+        this.sparkApplicationInformer = createSparkApplicationInformer();
+    }
+
+    protected SharedIndexInformer<SparkApplication> createSparkApplicationInformer() {
+        var client = k8sClient.resources(SparkApplication.class, SparkApplicationList.class);
+        var operation = (k8sNamespace != null) ? client.inNamespace(k8sNamespace) : client.inAnyNamespace();
+        SharedIndexInformer<SparkApplication> informer = operation.inform(new ResourceEventHandler<SparkApplication>() {
+            @Override
+            public void onAdd(SparkApplication obj) {
+                onSparkApplicationAddOrUpdate(obj);
+            }
+
+            @Override
+            public void onUpdate(SparkApplication oldObj, SparkApplication newObj) {
+                onSparkApplicationAddOrUpdate(newObj);
+            }
+
+            @Override
+            public void onDelete(SparkApplication obj, boolean deletedFinalStateUnknown) {
+                onSparkApplicationDelete(obj);
+            }
+        });
+        informer.start();
+        return informer;
+    }
+
+    protected void onSparkApplicationAddOrUpdate(SparkApplication resource) {
+        String sparkAppName = resource.getMetadata().getName();
+        synchronized (appListLock) {
+            var app = (K8sSparkClusterApp) _cachedApps.computeIfAbsent(sparkAppName,
+                    k -> new K8sSparkClusterApp(this, sparkAppName, eventLogDir.child(sparkAppName)));
+            app.syncFromK8sResource(resource);
+        }
+        log.debug("SparkApplication {} added/updated in cluster {}", sparkAppName, clusterName);
+    }
+
+    protected void onSparkApplicationDelete(SparkApplication resource) {
+        String sparkAppName = resource.getMetadata().getName();
+        // NB: keep the cached app around (its event logs may still be readable/useful after
+        // the SparkApplication CR is deleted), just no k8s-sourced state will be refreshed for it.
+        log.debug("SparkApplication {} deleted in cluster {}", sparkAppName, clusterName);
     }
 
     protected static AbstractRemoteDir createEventLogDir(String eventLogDirUri, SparkClusterConfProperties src) {
@@ -91,30 +134,16 @@ public class K8sSparkCluster extends SparkCluster {
 
     @Override
     public List<SparkClusterApp> listApps() {
-        long now = System.currentTimeMillis();
+        // app discovery/removal is driven in real time by the SparkApplication Informer
+        // (see onSparkApplicationAddOrUpdate/onSparkApplicationDelete), not by polling here.
         synchronized (appListLock) {
-            if (lastScanAppListsTime == 0 || (now - lastScanAppListsTime) > maxCachedAppsAgeMillis) {
-                // rescan list of spark app names present in the shared event-log dir
-                List<String> appDirNames = eventLogDir.listChildDirNames();
-
-                Set<String> remainAppNames = new HashSet<>(_cachedApps.keySet());
-                for (String sparkAppName : appDirNames) {
-                    remainAppNames.remove(sparkAppName);
-                    var app = _cachedApps.computeIfAbsent(sparkAppName,
-                            k -> new K8sSparkClusterApp(this, sparkAppName, eventLogDir.child(sparkAppName)));
-                    app.toAppSummaryDTO(); // eager load
-                }
-
-                // maybe remove cachedApp that are no longer present
-                if (!remainAppNames.isEmpty()) {
-                    for (var remainAppName : remainAppNames) {
-                        _cachedApps.remove(remainAppName);
-                    }
-                }
-                this.lastScanAppListsTime = now;
-            }
             return new ArrayList<>(_cachedApps.values());
         }
+    }
+
+    public void close() {
+        sparkApplicationInformer.close();
+        k8sClient.close();
     }
 
 }

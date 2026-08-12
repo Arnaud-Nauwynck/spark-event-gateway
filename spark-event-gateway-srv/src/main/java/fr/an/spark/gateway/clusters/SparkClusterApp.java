@@ -30,6 +30,8 @@ public abstract class SparkClusterApp {
 
     protected Map<Long,NodeDuplicatesWithinSqlExecAnalysisDTO> cachedNodeDuplicatesAnalysis = new HashMap<>();
 
+    protected EventLogTrackerReader eventLogTrackerReader;
+
 
     // -----------------------------------------------------------------------------------------------------------------
 
