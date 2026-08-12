@@ -17,6 +17,8 @@ public class SparkAppSummaryDTO {
 
     public SparkAppMetricsDTO appMetrics;
 
+    public List<ExecutorSummaryDTO> executorSummaries;
+
     // TODO @Deprecated..
     public SparkApplicationStartEventSummaryDTO applicationStart;
     public SparkApplicationEndEventSummaryDTO applicationEnd;

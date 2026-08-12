@@ -49,6 +49,7 @@ public class ExecutorTracker {
     public long totalInputBytes = 0L;
     public long totalShuffleRead = 0L;
     public long totalShuffleWrite = 0L;
+    public long totalTaskCpuTime = 0L;
 
     public boolean isExcluded = false;
     public Set<Integer> excludedInStages = new LinkedHashSet<>();

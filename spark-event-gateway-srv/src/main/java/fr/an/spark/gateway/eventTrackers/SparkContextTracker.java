@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.eventTrackers;
 
+import fr.an.spark.gateway.dto.eventSummary.ExecutorSummaryDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppMetricsDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkApplicationConfigDTO;
 import fr.an.spark.gateway.eventTrackers.RDDTracker.RDDPartitionTracker;
@@ -88,6 +89,28 @@ public class SparkContextTracker extends SparkEventListener {
 
     public SparkApplicationConfigDTO toSparkAppConfigDTO() {
         return sparkAppConfig;
+    }
+
+    public List<ExecutorSummaryDTO> toExecutorSummaries() {
+        var res = new ArrayList<ExecutorSummaryDTO>(liveExecutors.size() + deadExecutors.size());
+        for (var exec : liveExecutors.values()) {
+            res.add(toExecutorSummaryDTO(exec));
+        }
+        for (var exec : deadExecutors.values()) {
+            res.add(toExecutorSummaryDTO(exec));
+        }
+        return res;
+    }
+
+    private static ExecutorSummaryDTO toExecutorSummaryDTO(ExecutorTracker exec) {
+        String podName = exec.attributes.get("PODNAME");
+        String nodeName = exec.attributes.get("NODENAME");
+        return new ExecutorSummaryDTO(exec.executorId, exec.host, //
+                exec.addTime, exec.removeTime, exec.removeReason, //
+                podName, nodeName, //
+                exec.totalTasks, exec.completedTasks, exec.failedTasks, //
+                exec.totalTaskCpuTime, //
+                exec.totalShuffleRead, exec.totalShuffleWrite);
     }
 
     public Map<String, String> sparkProperties() {
@@ -738,6 +761,7 @@ public class SparkContextTracker extends SparkEventListener {
                     exec.totalInputBytes += event.taskMetrics.inputMetrics.bytesRead;
                     exec.totalShuffleRead += readMetrics.localBytesRead + readMetrics.remoteBytesRead;
                     exec.totalShuffleWrite += event.taskMetrics.shuffleWriteMetrics.bytesWritten;
+                    exec.totalTaskCpuTime += event.taskMetrics.executorCpuTime;
                 }
             }
 

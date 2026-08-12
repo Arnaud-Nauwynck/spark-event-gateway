@@ -172,6 +172,7 @@ public class SparkAppSummaryBuilder {
         return new SparkAppSummaryDTO(clusterName, sparkAppName, //
                 sparkContextTracker.toSparkAppConfigDTO(), //
                 sparkContextTracker.toAppMetricsDTO(), //
+                sparkContextTracker.toExecutorSummaries(), //
                 applicationStart, applicationEnd, logStart, resourceProfileAdded, envUpdate, //
                 longestSqlExecs, //
                 longestTopLevelJobExecs, //
