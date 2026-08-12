@@ -10,6 +10,7 @@
 import { SparkEnvironmentUpdateEventSummaryDTO } from './sparkEnvironmentUpdateEventSummaryDTO';
 import { K8sPodEventSummaryDTO } from './k8sPodEventSummaryDTO';
 import { SparkAppMetricsDTO } from './sparkAppMetricsDTO';
+import { ExecutorSummaryDTO } from './executorSummaryDTO';
 import { SparkApplicationStartEventSummaryDTO } from './sparkApplicationStartEventSummaryDTO';
 import { SparkTopLevelJobExecEventSummaryDTO } from './sparkTopLevelJobExecEventSummaryDTO';
 import { TemplateDictionariesEntriesDTO } from './templateDictionariesEntriesDTO';
@@ -27,6 +28,7 @@ export interface SparkAppSummaryDTO {
     sparkAppName?: string;
     sparkAppConfig?: SparkApplicationConfigDTO;
     appMetrics?: SparkAppMetricsDTO;
+    executorSummaries?: Array<ExecutorSummaryDTO>;
     applicationStart?: SparkApplicationStartEventSummaryDTO;
     applicationEnd?: SparkApplicationEndEventSummaryDTO;
     logStart?: SparkLogStartEventSummaryDTO;

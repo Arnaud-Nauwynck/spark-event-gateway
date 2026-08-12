@@ -9,6 +9,7 @@ export * from './exceptionFailureAllOfStackTrace';
 export * from './executorInfo';
 export * from './executorLostFailure';
 export * from './executorMetrics';
+export * from './executorSummaryDTO';
 export * from './executorResourceRequest';
 export * from './fetchFailed';
 export * from './findByNum200Response';

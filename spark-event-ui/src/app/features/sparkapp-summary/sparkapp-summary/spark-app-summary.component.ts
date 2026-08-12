@@ -1,5 +1,6 @@
 import {Component, Input} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {RouterLink} from '@angular/router';
 
 import {SparkAppSummary} from '../../../model/summary/SparkAppSummary';
 import {LabelCheckboxComponent} from '../../../shared/label-checkbox/label-checkbox.component';
@@ -14,7 +15,7 @@ import {K8sPodEventsTableComponent} from './k8s-pod-events-table.component';
 
 @Component({
   selector: 'app-spark-app-summary',
-  imports: [FormsModule,
+  imports: [FormsModule, RouterLink,
     SparkAppConfigComponent, LabelCheckboxComponent,
     AppBreadcrumbComponent,
     SparkAppMetricsEventLogCountersComponent, TaskMetricsComponent,

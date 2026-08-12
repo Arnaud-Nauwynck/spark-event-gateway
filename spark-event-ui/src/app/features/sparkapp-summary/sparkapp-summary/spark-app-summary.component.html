@@ -5,6 +5,12 @@
     <div class="col-md-2">Id</div>
     <div class="col-md-10">Cluster: {{model.clusterName}}, App: {{model.sparkAppName}}</div>
   </div>
+  @if (model.executorSummaries && model.executorSummaries.length !== 0) {
+    <div class="row">
+      <a class="col-md-2" [routerLink]="model.sparkAppKey.baseRouteUrl + '/executors'">{{model.executorSummaries.length}} Executors</a>
+    </div>
+  }
+
   <div class="row">
     <app-label-checkbox class="col-md-2" label="App Conf" [(checked)]="showAppConfig" />
     @if(showAppConfig) {

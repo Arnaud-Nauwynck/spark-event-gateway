@@ -1,0 +1,38 @@
+.executors-timeline {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.lane-label {
+  font-size: 11px;
+  fill: var(--bs-body-color, #333);
+  dominant-baseline: middle;
+}
+
+.axis-label {
+  font-size: 10px;
+  fill: var(--bs-secondary-color, #666);
+}
+
+.axis-gridline {
+  stroke: var(--bs-border-color, #ddd);
+  stroke-width: 1;
+}
+
+.executor-bar {
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1;
+  cursor: default;
+}
+
+.executor-bar-running {
+  fill: #4caf50;
+}
+
+.executor-bar-completed {
+  fill: #64b5f6;
+}
+
+.executor-bar-failed {
+  fill: #e57373;
+}

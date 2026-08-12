@@ -1,0 +1,36 @@
+@if (executors().length === 0) {
+  <p class="text-muted">No executors.</p>
+} @else {
+  <div class="executors-timeline">
+    <svg [attr.width]="'100%'" [attr.height]="svgHeight()" [attr.viewBox]="'0 0 1000 ' + svgHeight()" preserveAspectRatio="none">
+
+      <!-- axis -->
+      @for (tick of axisTicks(); track tick.pct) {
+        <line [attr.x1]="labelWidth + tick.pct * (1000 - labelWidth) / 100"
+              [attr.x2]="labelWidth + tick.pct * (1000 - labelWidth) / 100"
+              [attr.y1]="topMargin + axisHeight"
+              [attr.y2]="svgHeight()"
+              class="axis-gridline" />
+        <text [attr.x]="labelWidth + tick.pct * (1000 - labelWidth) / 100 + 2"
+              [attr.y]="topMargin + 12"
+              class="axis-label">{{ tick.label }}</text>
+      }
+
+      <!-- lanes -->
+      @for (lane of lanes(); track lane.executor.executorId) {
+        <text [attr.x]="0"
+              [attr.y]="laneY(lane) + rowHeight / 2 + 4"
+              class="lane-label">{{ lane.executor.executorId }}</text>
+
+        <rect [attr.x]="labelWidth + barX(lane) * (1000 - labelWidth) / 100"
+              [attr.y]="laneY(lane)"
+              [attr.width]="barWidth(lane) * (1000 - labelWidth) / 100"
+              [attr.height]="rowHeight"
+              [class]="barClass(lane)"
+              [attr.rx]="3">
+          <title>{{ tooltip(lane) }}</title>
+        </rect>
+      }
+    </svg>
+  </div>
+}

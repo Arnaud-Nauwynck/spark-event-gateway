@@ -12,6 +12,7 @@ import {SparkAppNthLongestTopLevelJobExecPage} from './routes/sparkapp-summary/j
 import {SparkJobSummaryPage} from './routes/sparkapp-summary/job/spark-job-summary-page';
 import {SparkAppLongestTopLevelJobExecTablePage} from './routes/sparkapp-summary/job/spark-app-longest-job-table-page';
 import {SparkEventSummaryTablePage} from './routes/sparkapp-summary/event/spark-event-summary-table-page';
+import {SparkAppExecutorsPage} from './routes/sparkapp-summary/executor/spark-app-executors-page';
 
 const PATH_clusterApp = 'cluster/:clusterName/spark-app/:sparkAppName';
 
@@ -24,6 +25,7 @@ export const ROUTES: Routes = [
   { path: 'cluster/:clusterName', component: SparkClusterPage},
 
   { path: PATH_clusterApp + '/summary', component: SparkAppSummaryPage},
+  { path: PATH_clusterApp + '/executors', component: SparkAppExecutorsPage},
 
   { path: PATH_clusterApp + '/events', component: SparkEventSummaryTablePage},
   // { path: PATH_clusterApp + '/event/:eventNum', component: SparkEventDetailPage },

@@ -1,4 +1,5 @@
 import {
+  ExecutorSummaryDTO,
   K8sPodEventSummaryDTO,
   RepeatedLongestSqlExecsPerCallSiteDTO,
   RepeatedLongestTopLevelJobExecsPerCallSiteDTO, SparkApplicationConfigDTO, SparkAppMetricsDTO, SparkAppSummaryDTO
@@ -63,6 +64,7 @@ export class SparkAppSummary {
 
   readonly sparkAppConfig: SparkApplicationConfigDTO;
   appMetrics: SparkAppMetricsDTO;
+  executorSummaries: ExecutorSummaryDTO[] = [];
   // applicationStart: SparkApplicationStartEventSummaryDTO;
   // applicationEnd: SparkApplicationEndEventSummaryDTO;
   // logStart: SparkLogStartEventSummaryDTO;
@@ -85,7 +87,8 @@ export class SparkAppSummary {
               longestTopLevelJobExecs: SparkTopLevelJobExecEventSummary[],
               repeatedLongestSqlExecsPerCallSites: RepeatedLongestSqlExecsPerCallSite[],
               repeatedLongestTopLevelExecsPerCallSites: RepeatedLongestTopLevelExecsPerCallSite[],
-              recentPodEvents: K8sPodEventSummaryDTO[] = []
+              recentPodEvents: K8sPodEventSummaryDTO[] = [],
+              executorSummaries: ExecutorSummaryDTO[] = []
               ) {
     this.clusterName = clusterName;
     this.sparkAppName = sparkAppName;
@@ -96,6 +99,7 @@ export class SparkAppSummary {
     this.repeatedLongestSqlExecsPerCallSites = repeatedLongestSqlExecsPerCallSites;
     this.repeatedLongestTopLevelExecsPerCallSites = repeatedLongestTopLevelExecsPerCallSites;
     this.recentPodEvents = recentPodEvents;
+    this.executorSummaries = executorSummaries;
   }
 
   static fromDTO(src: SparkAppSummaryDTO): SparkAppSummary {
@@ -126,7 +130,8 @@ export class SparkAppSummary {
       longestSqlExecs, longestTopLevelJobExecs,
       repeatedLongestSqlExecsPerCallSites,
       repeatedLongestTopLevelJobExecsPerCallSites,
-      src.recentPodEvents ?? []);
+      src.recentPodEvents ?? [],
+      src.executorSummaries ?? []);
   }
 
   sqlExecSummaryById(execId: number): SparkSQLExecutionEventSummary|undefined {

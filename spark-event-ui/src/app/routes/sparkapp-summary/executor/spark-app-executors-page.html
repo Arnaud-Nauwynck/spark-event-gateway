@@ -1,0 +1,13 @@
+@if (sparkAppKey(); as key) {
+  <app-breadcrumb [sparkAppKey]="key" />
+
+  <h3>Spark App {{ key.displayText }} - Executors</h3>
+
+  @if (sparkAppSummary(); as summary) {
+    <app-executors-timeline [executors]="summary.executorSummaries" />
+  } @else {
+    <p>Loading...</p>
+  }
+} @else {
+  <p>Invalid Spark App key</p>
+}
