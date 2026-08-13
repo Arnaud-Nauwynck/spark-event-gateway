@@ -36,9 +36,17 @@ public class ExecutorTracker {
 
     public int rddBlocks = 0;
     public long memoryUsed = 0L;
-    public long diskUsed = 0L;
+    public long rddDiskUsed = 0L;
+    public long maxRddDiskUsed = 0L;
     public int maxTasks = 0;
     public long maxMemory = 0L;
+
+    public void setRddDiskUsed(long newRddDiskUsed) {
+        this.rddDiskUsed = newRddDiskUsed;
+        if (newRddDiskUsed > this.maxRddDiskUsed) {
+            this.maxRddDiskUsed = newRddDiskUsed;
+        }
+    }
 
     public int totalTasks = 0;
     public int activeTasks = 0;
@@ -50,6 +58,23 @@ public class ExecutorTracker {
     public long totalShuffleRead = 0L;
     public long totalShuffleWrite = 0L;
     public long totalTaskCpuTime = 0L;
+
+    /**
+     * Best-effort estimate of shuffle bytes currently on disk for this executor: incremented as tasks
+     * write shuffle output, decremented once a shuffle-producing stage's known consumer stages (within
+     * the same job, from {@code StageInfo.parentIds}) have all completed. This is only an estimate: it
+     * does not account for shuffle output reused across jobs, nor for Spark's actual GC-driven cleanup
+     * timing of shuffle files, which is not visible in the event log.
+     */
+    public long shuffleDiskUsedEstimate = 0L;
+    public long maxShuffleDiskUsedEstimate = 0L;
+
+    public void setShuffleDiskUsedEstimate(long newShuffleDiskUsedEstimate) {
+        this.shuffleDiskUsedEstimate = newShuffleDiskUsedEstimate;
+        if (newShuffleDiskUsedEstimate > this.maxShuffleDiskUsedEstimate) {
+            this.maxShuffleDiskUsedEstimate = newShuffleDiskUsedEstimate;
+        }
+    }
 
     public boolean isExcluded = false;
     public Set<Integer> excludedInStages = new LinkedHashSet<>();

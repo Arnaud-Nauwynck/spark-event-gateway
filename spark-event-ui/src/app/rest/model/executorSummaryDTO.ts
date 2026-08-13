@@ -23,5 +23,8 @@ export interface ExecutorSummaryDTO {
     totalTaskCpuTime?: number;
     totalShuffleRead?: number;
     totalShuffleWrite?: number;
+    maxRddDiskUsed?: number;
+    shuffleDiskUsedEstimate?: number;
+    maxShuffleDiskUsedEstimate?: number;
 }
 

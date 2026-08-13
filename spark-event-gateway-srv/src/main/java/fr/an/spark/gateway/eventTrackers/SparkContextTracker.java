@@ -62,6 +62,8 @@ public class SparkContextTracker extends SparkEventListener {
 
     private final Map<Integer, RDDTracker> liveRDDs = new HashMap<>();
 
+    private final ShuffleStageAccounting shuffleStageAccounting = new ShuffleStageAccounting();
+
     private int activeExecutorCount = 0;
 
     // once finished, may keep "retained" sqlExecs and jobs full Tracker, or summary only, else skip
@@ -110,7 +112,9 @@ public class SparkContextTracker extends SparkEventListener {
                 podName, nodeName, //
                 exec.totalTasks, exec.completedTasks, exec.failedTasks, //
                 exec.totalTaskCpuTime, //
-                exec.totalShuffleRead, exec.totalShuffleWrite);
+                exec.totalShuffleRead, exec.totalShuffleWrite, //
+                exec.maxRddDiskUsed, //
+                exec.shuffleDiskUsedEstimate, exec.maxShuffleDiskUsedEstimate);
     }
 
     public Map<String, String> sparkProperties() {
@@ -494,6 +498,7 @@ public class SparkContextTracker extends SparkEventListener {
     public void onJobStart(SparkListenerJobStart event) {
         var job = new JobTracker(this, event);
         liveJobs.put(event.jobId, job);
+        shuffleStageAccounting.onJobStart(event);
 
         job.stages = LsUtils.map(event.stageInfos, stageInfo -> {
             // A new job submission may re-use an existing stage, so this code needs to do an update instead of new
@@ -760,8 +765,12 @@ public class SparkContextTracker extends SparkEventListener {
                     exec.totalGcTime += event.taskMetrics.jvmGcTime;
                     exec.totalInputBytes += event.taskMetrics.inputMetrics.bytesRead;
                     exec.totalShuffleRead += readMetrics.localBytesRead + readMetrics.remoteBytesRead;
-                    exec.totalShuffleWrite += event.taskMetrics.shuffleWriteMetrics.bytesWritten;
+                    var shuffleBytesWritten = event.taskMetrics.shuffleWriteMetrics.bytesWritten;
+                    exec.totalShuffleWrite += shuffleBytesWritten;
                     exec.totalTaskCpuTime += event.taskMetrics.executorCpuTime;
+
+                    exec.setShuffleDiskUsedEstimate(exec.shuffleDiskUsedEstimate + shuffleBytesWritten);
+                    shuffleStageAccounting.addShuffleWrite(event.stageId, event.taskInfo.executorId, shuffleBytesWritten);
                 }
             }
 
@@ -847,6 +856,15 @@ public class SparkContextTracker extends SparkEventListener {
             liveStages.remove(new StageKey(event.stageInfo.stageId, event.stageInfo.attemptId));
         }
 
+        shuffleStageAccounting.onStageCompleted(event.stageInfo, (executorId, freedBytes) -> {
+            var exec = liveExecutors.get(executorId);
+            if (exec == null) {
+                exec = deadExecutors.get(executorId);
+            }
+            if (exec != null) {
+                exec.shuffleDiskUsedEstimate = Math.max(0L, exec.shuffleDiskUsedEstimate - freedBytes);
+            }
+        });
 
         appMetrics.incrMetricsOnStageCompleted(stage);
 
@@ -921,7 +939,7 @@ public class SparkContextTracker extends SparkEventListener {
                     }
                 }
                 exec.memoryUsed = addDeltaToValue(exec.memoryUsed, -rddDist.memoryUsed);
-                exec.diskUsed = addDeltaToValue(exec.diskUsed, -rddDist.diskUsed);
+                exec.setRddDiskUsed(addDeltaToValue(exec.rddDiskUsed, -rddDist.diskUsed));
             }
         }
         appMetrics.sparkListenerUnpersistRDDCount++;

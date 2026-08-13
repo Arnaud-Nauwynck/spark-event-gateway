@@ -32,5 +32,15 @@ public class ExecutorSummaryDTO {
     public long totalShuffleRead;
     public long totalShuffleWrite;
 
+    public long maxRddDiskUsed;
+
+    /**
+     * Best-effort estimate of shuffle bytes currently on disk for this executor (increments as tasks
+     * write shuffle output, decrements once a stage's known consumer stages, within the same job, have
+     * all completed). Does not account for shuffle output reused across jobs, nor for the actual
+     * GC-driven timing of Spark's shuffle file cleanup, neither of which is visible in the event log.
+     */
+    public long shuffleDiskUsedEstimate;
+    public long maxShuffleDiskUsedEstimate;
+
 }
-    

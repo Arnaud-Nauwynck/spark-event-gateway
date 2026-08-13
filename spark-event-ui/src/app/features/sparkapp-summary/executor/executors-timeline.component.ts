@@ -133,6 +133,9 @@ export class ExecutorsTimelineComponent {
       `CPU time: ${formatElapsed(e.totalTaskCpuTime ? e.totalTaskCpuTime / 1e6 : 0)}`,
       `Shuffle read: ${formatBytes(e.totalShuffleRead ?? 0)}`,
       `Shuffle write: ${formatBytes(e.totalShuffleWrite ?? 0)}`,
+      `Max disk used (RDD blocks): ${formatBytes(e.maxRddDiskUsed ?? 0)}`,
+      `Shuffle disk used (estimate): ${formatBytes(e.shuffleDiskUsedEstimate ?? 0)}`,
+      `Max shuffle disk used (estimate): ${formatBytes(e.maxShuffleDiskUsedEstimate ?? 0)}`,
     ];
     return lines.filter(l => l).join('\n');
   }

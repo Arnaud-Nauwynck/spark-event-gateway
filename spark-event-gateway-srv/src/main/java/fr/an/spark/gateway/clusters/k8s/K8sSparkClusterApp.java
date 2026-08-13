@@ -57,17 +57,14 @@ public class K8sSparkClusterApp extends SparkClusterApp {
      */
     private volatile String k8sNamespace;
 
-    /** k8s status.sparkApplicationId, once the driver has started and reported it. */
-    private volatile String applicationId;
+    /** latest SparkApplication CRD, as synced by {@code K8sSparkCluster}'s Informer. */
+    private volatile SparkApplication sparkApplicationResource;
 
-    /** k8s status.applicationState.state, ex: SUBMITTED, RUNNING, COMPLETED, FAILED. */
-    private volatile SparkApplicationStatus.ApplicationStateType state;
+    /** dynamic allocation settings, parsed once from spec.sparkConf/spec.dynamicAllocation on first sync. */
+    private volatile K8sSparkDynamicAllocationInfo dynamicAllocationInfo;
 
-    /** k8s status.driverInfo.podName. */
-    private volatile String driverPodName;
-
-    /** k8s status.executorState : podName -> executor state. */
-    private volatile Map<String, SparkApplicationStatus.ExecutorState> executorPodStates = Map.of();
+    /** driver/executor cpu+memory requests, parsed once from spec.sparkConf on first sync. */
+    private volatile K8sSparkResourceRequestsInfo resourceRequestsInfo;
 
     private static final int MAX_RETAINED_POD_EVENTS = 200;
 
@@ -89,20 +86,36 @@ public class K8sSparkClusterApp extends SparkClusterApp {
 
     // -----------------------------------------------------------------------------------------------------------------
 
+    public SparkApplication getSparkApplicationResource() {
+        return sparkApplicationResource;
+    }
+
+    public K8sSparkDynamicAllocationInfo getDynamicAllocationInfo() {
+        return dynamicAllocationInfo;
+    }
+
+    public K8sSparkResourceRequestsInfo getResourceRequestsInfo() {
+        return resourceRequestsInfo;
+    }
+
     public String getDriverPodName() {
-        return driverPodName;
+        var status = (sparkApplicationResource != null) ? sparkApplicationResource.getStatus() : null;
+        return (status != null && status.getDriverInfo() != null) ? status.getDriverInfo().getPodName() : null;
     }
 
     public String getApplicationId() {
-        return applicationId;
+        var status = (sparkApplicationResource != null) ? sparkApplicationResource.getStatus() : null;
+        return (status != null) ? status.getSparkApplicationId() : null;
     }
 
     public SparkApplicationStatus.ApplicationStateType getState() {
-        return state;
+        var status = (sparkApplicationResource != null) ? sparkApplicationResource.getStatus() : null;
+        return (status != null && status.getApplicationState() != null) ? status.getApplicationState().getState() : null;
     }
 
     public Map<String, SparkApplicationStatus.ExecutorState> getExecutorPodStates() {
-        return executorPodStates;
+        var status = (sparkApplicationResource != null) ? sparkApplicationResource.getStatus() : null;
+        return (status != null && status.getExecutorState() != null) ? status.getExecutorState() : Map.of();
     }
 
     public void setAppDir(AbstractRemoteDir appDir) {
@@ -128,20 +141,13 @@ public class K8sSparkClusterApp extends SparkClusterApp {
      */
     public synchronized void syncFromK8sResource(SparkApplication resource) {
         this.k8sNamespace = resource.getMetadata() != null ? resource.getMetadata().getNamespace() : null;
-        var status = resource.getStatus();
-        if (status == null) {
-            this.applicationId = null;
-            this.state = null;
-            this.driverPodName = null;
-            this.executorPodStates = Map.of();
-            return;
+        if (this.sparkApplicationResource == null && resource.getSpec() != null) {
+            // parse once, from the spec seen on first creation: sparkConf/dynamicAllocation are not
+            // expected to change across CRD updates (only .status is refreshed after that).
+            this.dynamicAllocationInfo = new K8sSparkDynamicAllocationInfo(resource.getSpec());
+            this.resourceRequestsInfo = new K8sSparkResourceRequestsInfo(resource.getSpec());
         }
-        this.applicationId = status.getSparkApplicationId();
-        this.state = (status.getApplicationState() != null) ? status.getApplicationState().getState() : null;
-        this.driverPodName = (status.getDriverInfo() != null) ? status.getDriverInfo().getPodName() : null;
-        this.executorPodStates = (status.getExecutorState() != null)
-                ? new LinkedHashMap<>(status.getExecutorState())
-                : Map.of();
+        this.sparkApplicationResource = resource;
     }
 
     /**
