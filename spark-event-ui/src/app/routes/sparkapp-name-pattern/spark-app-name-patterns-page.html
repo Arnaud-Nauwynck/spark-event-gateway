@@ -1,0 +1,34 @@
+<h1>Cluster {{clusterName()}}: Spark App Name Patterns</h1>
+
+<div class="container-fluid mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label">From day</label>
+      <input type="date" class="form-control" [ngModel]="fromDay()" (ngModelChange)="fromDay.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">To day</label>
+      <input type="date" class="form-control" [ngModel]="toDay()" (ngModelChange)="toDay.set($event)" />
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-primary" (click)="search()" [disabled]="loading()">Search</button>
+    </div>
+    <div class="col-auto form-check">
+      <input type="checkbox" class="form-check-input" id="expandedToggle"
+             [ngModel]="expanded()" (ngModelChange)="expanded.set($event)" />
+      <label class="form-check-label" for="expandedToggle">Expand by app name</label>
+    </div>
+  </div>
+</div>
+
+@if(loading()) {
+  <p>Loading...</p>
+}
+
+<app-spark-app-name-patterns-table
+  [clusterName]="clusterName()"
+  [patterns]="patterns()"
+  [expanded]="expanded()"
+  [fromDay]="fromDay()"
+  [toDay]="toDay()">
+</app-spark-app-name-patterns-table>

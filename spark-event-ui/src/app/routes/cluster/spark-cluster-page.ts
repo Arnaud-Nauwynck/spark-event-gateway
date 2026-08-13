@@ -1,5 +1,5 @@
 import {Component} from '@angular/core';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, RouterLink} from '@angular/router';
 
 import {SparkApiService} from '../../services/SparkApiService';
 import {SparkCluster} from '../../model/summary/SparkCluster';
@@ -10,7 +10,8 @@ import {SparkAppSummaryTableComponent} from '../../features/sparkapp-summary/spa
 @Component({
   selector: 'app-spark-cluster-page',
   imports: [
-    SparkAppSummaryTableComponent
+    SparkAppSummaryTableComponent,
+    RouterLink
   ],
   templateUrl: './spark-cluster-page.html',
 })

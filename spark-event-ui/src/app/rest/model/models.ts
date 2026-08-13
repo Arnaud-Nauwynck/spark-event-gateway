@@ -1,5 +1,6 @@
 export * from './accumUpdate';
 export * from './accumulableInfo';
+export * from './sparkAppNamePatternDTO';
 export * from './blockIdStatus';
 export * from './blockManagerId';
 export * from './blockUpdatedInfo';
@@ -15,6 +16,10 @@ export * from './fetchFailed';
 export * from './findByNum200Response';
 export * from './inputMetrics';
 export * from './jobResult';
+export * from './k8sNodeFilterDTO';
+export * from './k8sNodeSummaryDTO';
+export * from './k8sNodeSummaryDTOAllOfConditions';
+export * from './k8sPodEventFilterDTO';
 export * from './k8sPodEventSummaryDTO';
 export * from './metricValueHolderSummary';
 export * from './metrics';

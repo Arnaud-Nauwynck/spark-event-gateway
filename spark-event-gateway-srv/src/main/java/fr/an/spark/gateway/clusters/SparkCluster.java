@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.clusters;
 
+import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeInfo;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
 import fr.an.spark.gateway.utils.LsUtils;
@@ -39,6 +40,11 @@ public abstract class SparkCluster {
 
     /** Persisted app summaries for a past day, for clusters that support day-partitioned persistence. */
     public List<SparkAppSummaryDTO> listPastDayApps(LocalDate day) {
+        return List.of();
+    }
+
+    /** cluster-wide k8s Nodes, for clusters backed by a k8s Nodes Informer. Empty for non-k8s clusters. */
+    public List<K8sNodeInfo> listK8sNodes() {
         return List.of();
     }
 }

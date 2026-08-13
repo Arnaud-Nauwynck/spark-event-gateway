@@ -71,7 +71,7 @@ public class K8sSparkCluster extends SparkCluster {
     protected final SharedIndexInformer<Event> eventInformer;
 
     /** cluster-wide (not per-app) nodeName -> latest Node snapshot, from the Nodes Informer. */
-    // protected final Map<String, K8sNodeInfo> _cachedNodes = new LinkedHashMap<>();
+    protected final Map<String, K8sNodeInfo> _cachedNodes = new LinkedHashMap<>();
 
     protected final Object appListLock = new Object();
 
@@ -294,7 +294,7 @@ public class K8sSparkCluster extends SparkCluster {
     protected void onNodeAddOrUpdate(Node node) {
         var nodeInfo = new K8sNodeInfo(node);
         synchronized (appListLock) {
-            // _cachedNodes.put(nodeInfo.getNodeName(), nodeInfo);
+            _cachedNodes.put(nodeInfo.getNodeName(), nodeInfo);
             for (var app : _cachedApps.values()) {
                 ((K8sSparkClusterApp) app).syncNode(nodeInfo);
             }
@@ -306,7 +306,14 @@ public class K8sSparkCluster extends SparkCluster {
             return;
         }
         synchronized (appListLock) {
-            // _cachedNodes.remove(node.getMetadata().getName());
+            _cachedNodes.remove(node.getMetadata().getName());
+        }
+    }
+
+    @Override
+    public List<K8sNodeInfo> listK8sNodes() {
+        synchronized (appListLock) {
+            return new ArrayList<>(_cachedNodes.values());
         }
     }
 

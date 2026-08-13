@@ -1,0 +1,33 @@
+<h1>Cluster {{clusterName()}}: SparkApps matching pattern</h1>
+
+<div class="container-fluid mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label">Pattern</label>
+      <input type="text" class="form-control" style="min-width:300px;"
+             [ngModel]="pattern()" (ngModelChange)="pattern.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">From day</label>
+      <input type="date" class="form-control" [ngModel]="fromDay()" (ngModelChange)="fromDay.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">To day</label>
+      <input type="date" class="form-control" [ngModel]="toDay()" (ngModelChange)="toDay.set($event)" />
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-primary" (click)="search()" [disabled]="loading()">Search</button>
+    </div>
+  </div>
+</div>
+
+@if(loading()) {
+  <p>Loading...</p>
+} @else {
+  <p>{{sparkAppSummaries().length}} spark app(s)</p>
+}
+
+<app-spark-app-summary-table
+  [sparkAppSummaries]="sparkAppSummaries()"
+  [sparkAppSummaryFilter]="sparkAppSummaryFilter">
+</app-spark-app-summary-table>

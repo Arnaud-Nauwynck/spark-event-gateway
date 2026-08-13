@@ -1,6 +1,17 @@
 package fr.an.spark.gateway.rest;
 
+import fr.an.spark.gateway.clusters.SparkAppNamePatternDetector;
+import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClustersService;
+import fr.an.spark.gateway.clusters.k8s.K8sSparkClusterApp;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeFilterMatcher;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventFilterMatcher;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
+import fr.an.spark.gateway.dto.clusters.K8sNodeFilterDTO;
+import fr.an.spark.gateway.dto.clusters.K8sNodeSummaryDTO;
+import fr.an.spark.gateway.dto.clusters.K8sPodEventFilterDTO;
+import fr.an.spark.gateway.dto.clusters.K8sPodEventSummaryDTO;
+import fr.an.spark.gateway.dto.clusters.SparkAppNamePatternDTO;
 import fr.an.spark.gateway.dto.clusters.SparkClusterDTO;
 import fr.an.spark.gateway.dto.clusters.SqlExecutionEventsDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
@@ -15,7 +26,10 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping(path = "/api/spark-apps")
@@ -69,6 +83,83 @@ public class SparkAppsRestController {
             @PathVariable("sqlId") long sqlId) {
         var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
         return app.getSqlExecutionEvents(sqlId);
+    }
+
+    @GetMapping("/cluster/{clusterName}/spark-app-name-patterns")
+    public List<SparkAppNamePatternDTO> listClusterSparkAppNamePatterns(
+            @PathVariable("clusterName") String clusterName,
+            @RequestParam(name = "fromDay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDay,
+            @RequestParam(name = "toDay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDay) {
+        var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        Set<String> appNames = new LinkedHashSet<>();
+        LocalDate today = LocalDate.now();
+        for (LocalDate day = fromDay; !day.isAfter(toDay); day = day.plusDays(1)) {
+            if (day.equals(today)) {
+                for (var app : cluster.listApps()) {
+                    appNames.add(app.appName);
+                }
+            } else {
+                for (var appSummary : cluster.listPastDayApps(day)) {
+                    appNames.add(appSummary.sparkAppName);
+                }
+            }
+        }
+        return SparkAppNamePatternDetector.detectPatterns(appNames);
+    }
+
+    @GetMapping("/cluster/{clusterName}/spark-apps-by-name-pattern")
+    public List<SparkAppSummaryDTO> listClusterSparkAppSummariesByNamePattern(
+            @PathVariable("clusterName") String clusterName,
+            @RequestParam(name = "pattern") String pattern,
+            @RequestParam(name = "fromDay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDay,
+            @RequestParam(name = "toDay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDay) {
+        var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        List<SparkAppSummaryDTO> res = new ArrayList<>();
+        for (LocalDate day = fromDay; !day.isAfter(toDay); day = day.plusDays(1)) {
+            for (var appSummary : cluster.listPastDayApps(day)) {
+                if (SparkAppNamePatternDetector.patternOf(appSummary.sparkAppName).equals(pattern)) {
+                    res.add(appSummary);
+                }
+            }
+        }
+        return res;
+    }
+
+    @PostMapping(path = "/k8s-nodes/search")
+    public List<K8sNodeSummaryDTO> searchK8sNodes(
+            @RequestParam(name = "clusterName", required = false) String clusterName,
+            @RequestBody(required = false) K8sNodeFilterDTO filter) {
+        List<SparkCluster> clusters = (clusterName != null)
+                ? List.of(sparkAppsDiscoveryService.getCluster(clusterName))
+                : sparkAppsDiscoveryService.listClusters();
+
+        List<K8sNodeSummaryDTO> res = new ArrayList<>();
+        for (var cluster : clusters) {
+            if (filter != null && filter.clusterNames != null && !filter.clusterNames.isEmpty()
+                    && !filter.clusterNames.contains(cluster.clusterName)) {
+                continue;
+            }
+            for (var node : cluster.listK8sNodes()) {
+                var dto = K8sNodeFilterMatcher.toDTO(cluster.clusterName, node);
+                if (K8sNodeFilterMatcher.matches(dto, filter)) {
+                    res.add(dto);
+                }
+            }
+        }
+        return res;
+    }
+
+    @PostMapping(path = "/cluster/{clusterName}/spark-app/{sparkAppName}/k8s-pod-events/search")
+    public List<K8sPodEventSummaryDTO> searchK8sPodEvents(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName,
+            @RequestBody(required = false) K8sPodEventFilterDTO filter) {
+        var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
+        if (!(app instanceof K8sSparkClusterApp k8sApp)) {
+            throw new IllegalArgumentException("Not a k8s Spark app: " + clusterName + "/" + sparkAppName);
+        }
+        List<K8sPodEventInfo> matched = K8sPodEventFilterMatcher.filter(k8sApp.getRecentPodEvents(), filter);
+        return dtoMapper.map(matched, K8sPodEventSummaryDTO.class);
     }
 
     @GetMapping(path = "/cluster/{clusterName}/spark-app/{sparkAppName}/sql/{sqlId}/node-duplicates-analysis")

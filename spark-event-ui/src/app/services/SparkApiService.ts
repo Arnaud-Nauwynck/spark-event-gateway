@@ -4,10 +4,12 @@ import {Observable, of} from 'rxjs';
 import {map} from 'rxjs/operators';
 
 import {
+  K8sNodeFilterDTO, K8sNodeSummaryDTO,
+  K8sPodEventFilterDTO, K8sPodEventSummaryDTO,
   NewCallSiteLongTemplateEventSummaryDTO,
   NewCallSiteShortTemplateEventSummaryDTO,
   NewPlanDescriptionTemplateEventSummaryDTO,
-  NodeDuplicatesWithinSqlExecAnalysisDTO, SparkAppSummaryDTO, SparkClusterDTO, SparkEventSummaryDTO, SqlExecutionEventsDTO
+  NodeDuplicatesWithinSqlExecAnalysisDTO, SparkAppNamePatternDTO, SparkAppSummaryDTO, SparkClusterDTO, SparkEventSummaryDTO, SqlExecutionEventsDTO
 } from '../rest';
 import {SparkEvent as SparkEventDTO} from '../rest';
 
@@ -145,6 +147,31 @@ export class SparkApiService {
         return res;
       })
     );
+  }
+
+  clusterSparkAppNamePatternsInRange$(clusterName: string, fromDay: string, toDay: string): Observable<SparkAppNamePatternDTO[]> {
+    const reqUrl = `/api/spark-apps/cluster/${clusterName}/spark-app-name-patterns?fromDay=${fromDay}&toDay=${toDay}`;
+    return this.httpClient.get<SparkAppNamePatternDTO[]>(reqUrl);
+  }
+
+  clusterSparkAppSummariesByNamePattern$(clusterName: string, pattern: string, fromDay: string, toDay: string): Observable<SparkAppSummary[]> {
+    const reqUrl = `/api/spark-apps/cluster/${clusterName}/spark-apps-by-name-pattern`
+      + `?pattern=${encodeURIComponent(pattern)}&fromDay=${fromDay}&toDay=${toDay}`;
+    return this.httpClient.get<SparkAppSummaryDTO[]>(reqUrl).pipe(
+      map(data => data.map(x => SparkAppSummary.fromDTO(x)))
+    );
+  }
+
+  searchK8sPodEvents$(sparkAppKey: SparkAppKey, filter: K8sPodEventFilterDTO): Observable<K8sPodEventSummaryDTO[]> {
+    const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + '/k8s-pod-events/search';
+    return this.httpClient.post<K8sPodEventSummaryDTO[]>(reqUrl, filter);
+  }
+
+  searchK8sNodes$(filter: K8sNodeFilterDTO, clusterName?: string): Observable<K8sNodeSummaryDTO[]> {
+    const reqUrl = clusterName
+      ? `/api/spark-apps/k8s-nodes/search?clusterName=${encodeURIComponent(clusterName)}`
+      : '/api/spark-apps/k8s-nodes/search';
+    return this.httpClient.post<K8sNodeSummaryDTO[]>(reqUrl, filter);
   }
 
   protected sparkAppRequestUrl(sparkAppKey: SparkAppKey): string {

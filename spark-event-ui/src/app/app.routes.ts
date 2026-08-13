@@ -13,6 +13,9 @@ import {SparkJobSummaryPage} from './routes/sparkapp-summary/job/spark-job-summa
 import {SparkAppLongestTopLevelJobExecTablePage} from './routes/sparkapp-summary/job/spark-app-longest-job-table-page';
 import {SparkEventSummaryTablePage} from './routes/sparkapp-summary/event/spark-event-summary-table-page';
 import {SparkAppExecutorsPage} from './routes/sparkapp-summary/executor/spark-app-executors-page';
+import {SparkAppK8sPodEventsPage} from './routes/sparkapp-summary/k8s-pod-events/spark-app-k8s-pod-events-page';
+import {SparkAppNamePatternsPage} from './routes/sparkapp-name-pattern/spark-app-name-patterns-page';
+import {SparkAppsByNamePatternPage} from './routes/sparkapp-name-pattern/spark-apps-by-name-pattern-page';
 
 const PATH_clusterApp = 'cluster/:clusterName/spark-app/:sparkAppName';
 
@@ -23,9 +26,12 @@ export const ROUTES: Routes = [
 
   { path: 'clusters', component: SparkClustersTablePage},
   { path: 'cluster/:clusterName', component: SparkClusterPage},
+  { path: 'cluster/:clusterName/spark-app-name-patterns', component: SparkAppNamePatternsPage},
+  { path: 'cluster/:clusterName/spark-apps-by-name-pattern', component: SparkAppsByNamePatternPage},
 
   { path: PATH_clusterApp + '/summary', component: SparkAppSummaryPage},
   { path: PATH_clusterApp + '/executors', component: SparkAppExecutorsPage},
+  { path: PATH_clusterApp + '/k8s-pod-events', component: SparkAppK8sPodEventsPage},
 
   { path: PATH_clusterApp + '/events', component: SparkEventSummaryTablePage},
   // { path: PATH_clusterApp + '/event/:eventNum', component: SparkEventDetailPage },

@@ -1,5 +1,9 @@
 <H1>Cluster {{clusterName}}: List SparkApps</H1>
 
+<a class="btn btn-sm btn-outline-secondary mb-2" [routerLink]="['/cluster', clusterName, 'spark-app-name-patterns']">
+  Detect App Name Patterns
+</a>
+
 @if(sparkCluster) {
 
   @if(sparkCluster.sparkAppSummaries) {

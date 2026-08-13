@@ -1,0 +1,52 @@
+@if (sparkAppKey(); as key) {
+  <app-breadcrumb [sparkAppKey]="key" />
+
+  <h3>Spark App {{ key.displayText }} - K8s Pod Events</h3>
+
+  <div class="container-fluid mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-auto">
+        <label class="form-label">Type</label>
+        <select class="form-select" [ngModel]="type()" (ngModelChange)="type.set($event)">
+          <option value="">Any</option>
+          <option value="Normal">Normal</option>
+          <option value="Warning">Warning</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label">Reason contains</label>
+        <input type="text" class="form-control"
+               [ngModel]="reasonContains()" (ngModelChange)="reasonContains.set($event)" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label">Pod name contains</label>
+        <input type="text" class="form-control"
+               [ngModel]="podNameContains()" (ngModelChange)="podNameContains.set($event)" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label">Message contains</label>
+        <input type="text" class="form-control"
+               [ngModel]="messageContains()" (ngModelChange)="messageContains.set($event)" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label">Limit</label>
+        <input type="number" class="form-control" style="width:100px;"
+               [ngModel]="limit()" (ngModelChange)="limit.set($event)" />
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-primary" (click)="search()" [disabled]="loading()">Search</button>
+      </div>
+    </div>
+  </div>
+
+  @if(loading()) {
+    <p>Loading...</p>
+  } @else {
+    <p>{{events().length}} event(s)</p>
+  }
+
+  <app-k8s-pod-events-table [items]="events()" heightStyle="500px" />
+
+} @else {
+  <p>Invalid Spark App key</p>
+}

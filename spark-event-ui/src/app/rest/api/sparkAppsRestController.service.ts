@@ -17,9 +17,19 @@ import { CustomHttpParameterCodec }                          from '../encoder';
 import { Observable }                                        from 'rxjs';
 
 // @ts-ignore
+import { K8sNodeFilterDTO } from '../model/k8sNodeFilterDTO';
+// @ts-ignore
+import { K8sNodeSummaryDTO } from '../model/k8sNodeSummaryDTO';
+// @ts-ignore
+import { K8sPodEventFilterDTO } from '../model/k8sPodEventFilterDTO';
+// @ts-ignore
+import { K8sPodEventSummaryDTO } from '../model/k8sPodEventSummaryDTO';
+// @ts-ignore
 import { NodeDuplicatesWithinSqlExecAnalysisDTO } from '../model/nodeDuplicatesWithinSqlExecAnalysisDTO';
 // @ts-ignore
 import { SparkAppEventSummaries200ResponseInner } from '../model/sparkAppEventSummaries200ResponseInner';
+// @ts-ignore
+import { SparkAppNamePatternDTO } from '../model/sparkAppNamePatternDTO';
 // @ts-ignore
 import { SparkAppSummaryDTO } from '../model/sparkAppSummaryDTO';
 // @ts-ignore
@@ -272,6 +282,148 @@ export class SparkAppsRestControllerService extends BaseService {
     }
 
     /**
+     * @param clusterName
+     * @param fromDay
+     * @param toDay
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public listClusterSparkAppNamePatterns(clusterName: string, fromDay: string, toDay: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<SparkAppNamePatternDTO>>;
+    public listClusterSparkAppNamePatterns(clusterName: string, fromDay: string, toDay: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<SparkAppNamePatternDTO>>>;
+    public listClusterSparkAppNamePatterns(clusterName: string, fromDay: string, toDay: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<SparkAppNamePatternDTO>>>;
+    public listClusterSparkAppNamePatterns(clusterName: string, fromDay: string, toDay: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (clusterName === null || clusterName === undefined) {
+            throw new Error('Required parameter clusterName was null or undefined when calling listClusterSparkAppNamePatterns.');
+        }
+        if (fromDay === null || fromDay === undefined) {
+            throw new Error('Required parameter fromDay was null or undefined when calling listClusterSparkAppNamePatterns.');
+        }
+        if (toDay === null || toDay === undefined) {
+            throw new Error('Required parameter toDay was null or undefined when calling listClusterSparkAppNamePatterns.');
+        }
+
+        let localVarQueryParameters = new HttpParams({encoder: this.encoder});
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>fromDay, 'fromDay');
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>toDay, 'toDay');
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/cluster/${this.configuration.encodeParam({name: "clusterName", value: clusterName, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/spark-app-name-patterns`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<SparkAppNamePatternDTO>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * @param clusterName
+     * @param pattern
+     * @param fromDay
+     * @param toDay
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public listClusterSparkAppSummariesByNamePattern(clusterName: string, pattern: string, fromDay: string, toDay: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<SparkAppSummaryDTO>>;
+    public listClusterSparkAppSummariesByNamePattern(clusterName: string, pattern: string, fromDay: string, toDay: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<SparkAppSummaryDTO>>>;
+    public listClusterSparkAppSummariesByNamePattern(clusterName: string, pattern: string, fromDay: string, toDay: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<SparkAppSummaryDTO>>>;
+    public listClusterSparkAppSummariesByNamePattern(clusterName: string, pattern: string, fromDay: string, toDay: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (clusterName === null || clusterName === undefined) {
+            throw new Error('Required parameter clusterName was null or undefined when calling listClusterSparkAppSummariesByNamePattern.');
+        }
+        if (pattern === null || pattern === undefined) {
+            throw new Error('Required parameter pattern was null or undefined when calling listClusterSparkAppSummariesByNamePattern.');
+        }
+        if (fromDay === null || fromDay === undefined) {
+            throw new Error('Required parameter fromDay was null or undefined when calling listClusterSparkAppSummariesByNamePattern.');
+        }
+        if (toDay === null || toDay === undefined) {
+            throw new Error('Required parameter toDay was null or undefined when calling listClusterSparkAppSummariesByNamePattern.');
+        }
+
+        let localVarQueryParameters = new HttpParams({encoder: this.encoder});
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>pattern, 'pattern');
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>fromDay, 'fromDay');
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>toDay, 'toDay');
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/cluster/${this.configuration.encodeParam({name: "clusterName", value: clusterName, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/spark-apps-by-name-pattern`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<SparkAppSummaryDTO>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      */
@@ -376,6 +528,132 @@ export class SparkAppsRestControllerService extends BaseService {
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * @param clusterName
+     * @param k8sNodeFilterDTO
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public searchK8sNodes(clusterName?: string, k8sNodeFilterDTO?: K8sNodeFilterDTO, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<K8sNodeSummaryDTO>>;
+    public searchK8sNodes(clusterName?: string, k8sNodeFilterDTO?: K8sNodeFilterDTO, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<K8sNodeSummaryDTO>>>;
+    public searchK8sNodes(clusterName?: string, k8sNodeFilterDTO?: K8sNodeFilterDTO, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<K8sNodeSummaryDTO>>>;
+    public searchK8sNodes(clusterName?: string, k8sNodeFilterDTO?: K8sNodeFilterDTO, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new HttpParams({encoder: this.encoder});
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>clusterName, 'clusterName');
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        let localVarHttpHeaderAcceptContentType: string | undefined = 'application/json';
+        if (localVarHttpHeaderAcceptContentType !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', localVarHttpHeaderAcceptContentType);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/k8s-nodes/search`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<K8sNodeSummaryDTO>>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: k8sNodeFilterDTO,
+                params: localVarQueryParameters,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * @param clusterName
+     * @param sparkAppName
+     * @param k8sPodEventFilterDTO
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public searchK8sPodEvents(clusterName: string, sparkAppName: string, k8sPodEventFilterDTO?: K8sPodEventFilterDTO, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<K8sPodEventSummaryDTO>>;
+    public searchK8sPodEvents(clusterName: string, sparkAppName: string, k8sPodEventFilterDTO?: K8sPodEventFilterDTO, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<K8sPodEventSummaryDTO>>>;
+    public searchK8sPodEvents(clusterName: string, sparkAppName: string, k8sPodEventFilterDTO?: K8sPodEventFilterDTO, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<K8sPodEventSummaryDTO>>>;
+    public searchK8sPodEvents(clusterName: string, sparkAppName: string, k8sPodEventFilterDTO?: K8sPodEventFilterDTO, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (clusterName === null || clusterName === undefined) {
+            throw new Error('Required parameter clusterName was null or undefined when calling searchK8sPodEvents.');
+        }
+        if (sparkAppName === null || sparkAppName === undefined) {
+            throw new Error('Required parameter sparkAppName was null or undefined when calling searchK8sPodEvents.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        let localVarHttpHeaderAcceptContentType: string | undefined = 'application/json';
+        if (localVarHttpHeaderAcceptContentType !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', localVarHttpHeaderAcceptContentType);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/cluster/${this.configuration.encodeParam({name: "clusterName", value: clusterName, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/spark-app/${this.configuration.encodeParam({name: "sparkAppName", value: sparkAppName, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/k8s-pod-events/search`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<K8sPodEventSummaryDTO>>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: k8sPodEventFilterDTO,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
