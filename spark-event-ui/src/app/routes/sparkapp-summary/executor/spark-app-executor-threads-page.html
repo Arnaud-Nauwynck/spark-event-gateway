@@ -1,0 +1,18 @@
+@if (sparkAppKey(); as key) {
+  <app-breadcrumb [sparkAppKey]="key" />
+
+  <div class="d-flex align-items-center justify-content-between">
+    <h3>Spark App {{ key.displayText }} - Executor {{ executorId() }} - Threads</h3>
+    <button class="btn btn-sm btn-outline-secondary" (click)="reload()" [disabled]="loading()">Refresh</button>
+  </div>
+
+  @if (error(); as err) {
+    <div class="alert alert-danger">{{ err }}</div>
+  } @else if (loading()) {
+    <p>Loading...</p>
+  } @else {
+    <app-thread-dump [threads]="threads()" />
+  }
+} @else {
+  <p>Invalid Spark App key</p>
+}

@@ -21,6 +21,7 @@ import { SparkSQLExecutionEventSummaryDTO } from './sparkSQLExecutionEventSummar
 import { SparkApplicationConfigDTO } from './sparkApplicationConfigDTO';
 import { RepeatedLongestSqlExecsPerCallSiteDTO } from './repeatedLongestSqlExecsPerCallSiteDTO';
 import { SparkLogStartEventSummaryDTO } from './sparkLogStartEventSummaryDTO';
+import { SparkAppCommentDTO } from './sparkAppCommentDTO';
 
 
 export interface SparkAppSummaryDTO { 
@@ -40,5 +41,6 @@ export interface SparkAppSummaryDTO {
     repeatedLongestTopLevelJobExecsPerCallSites?: Array<RepeatedLongestTopLevelJobExecsPerCallSiteDTO>;
     templateDictionariesEntries?: TemplateDictionariesEntriesDTO;
     recentPodEvents?: Array<K8sPodEventSummaryDTO>;
+    comments?: Array<SparkAppCommentDTO>;
 }
 

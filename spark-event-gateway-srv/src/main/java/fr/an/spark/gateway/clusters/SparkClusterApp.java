@@ -1,6 +1,8 @@
 package fr.an.spark.gateway.clusters;
 
 import fr.an.spark.gateway.dto.clusters.SqlExecutionEventsDTO;
+import fr.an.spark.gateway.dto.eventSummary.SparkAppCommentCreateDTO;
+import fr.an.spark.gateway.dto.eventSummary.SparkAppCommentDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkEventSummaryDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkEventSummaryDTO.SparkSQLExecutionEventSummaryDTO;
@@ -54,6 +56,44 @@ public abstract class SparkClusterApp {
     }
 
     protected abstract SparkAppSummaryDTO buildAppSummaryDTO();
+
+    /** (Re)persists the given summary (including its {@code comments}) to this app's summary store. */
+    protected abstract void persistAppSummary(SparkAppSummaryDTO summary);
+
+    public List<SparkAppCommentDTO> listComments() {
+        return toAppSummaryDTO().comments;
+    }
+
+    public synchronized SparkAppCommentDTO addComment(SparkAppCommentCreateDTO req) {
+        var summary = toAppSummaryDTO();
+        var now = System.currentTimeMillis();
+        var comment = new SparkAppCommentDTO(UUID.randomUUID().toString(),
+                req.text, req.category, req.severity, req.author, now, now);
+        summary.comments.add(comment);
+        persistAppSummary(summary);
+        return comment;
+    }
+
+    public synchronized SparkAppCommentDTO updateComment(String commentId, SparkAppCommentCreateDTO req) {
+        var summary = toAppSummaryDTO();
+        var existing = LsUtils.findFirst(summary.comments, c -> c.id.equals(commentId));
+        if (existing == null) {
+            throw new IllegalArgumentException("No comment with id: " + commentId + " for app " + appKey);
+        }
+        existing.text = req.text;
+        existing.category = req.category;
+        existing.severity = req.severity;
+        existing.author = req.author;
+        existing.updatedAtEpochMillis = System.currentTimeMillis();
+        persistAppSummary(summary);
+        return existing;
+    }
+
+    public synchronized void deleteComment(String commentId) {
+        var summary = toAppSummaryDTO();
+        summary.comments.removeIf(c -> c.id.equals(commentId));
+        persistAppSummary(summary);
+    }
 
     public abstract List<SparkEventSummaryDTO> listSparkEventSummaryDTOs(int from, int limit);
 

@@ -11,6 +11,7 @@ import {SparkJobSummaryTableComponent} from '../job/spark-job-summary-table.comp
 import {SparkAppConfigComponent} from './spark-app-config.component';
 import {SparkAppMetricsEventLogCountersComponent} from './spark-app-metrics-event-log-counters.component';
 import {K8sPodEventsTableComponent} from './k8s-pod-events-table.component';
+import {SparkAppCommentsComponent} from '../comments/spark-app-comments.component';
 
 
 @Component({
@@ -21,6 +22,7 @@ import {K8sPodEventsTableComponent} from './k8s-pod-events-table.component';
     SparkAppMetricsEventLogCountersComponent, TaskMetricsComponent,
     SparkSqlSummaryTableComponent, SparkJobSummaryTableComponent,
     K8sPodEventsTableComponent,
+    SparkAppCommentsComponent,
   ],
   templateUrl: './spark-app-summary.component.html',
   standalone: true
@@ -39,5 +41,6 @@ export class SparkAppSummaryComponent {
 
   protected showPodEvents = false;
 
+  protected showComments = false;
 
 }

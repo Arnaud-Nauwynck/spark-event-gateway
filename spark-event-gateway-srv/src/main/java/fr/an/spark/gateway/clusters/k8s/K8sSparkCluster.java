@@ -8,6 +8,7 @@ import fr.an.spark.gateway.clusters.k8s.crd.ScheduledSparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.ScheduledSparkApplicationList;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationList;
+import fr.an.spark.gateway.clusters.k8s.executor.K8sSparkAppExecutorThreadsService;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sAppPodInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
@@ -18,6 +19,7 @@ import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
+import fr.an.spark.gateway.dto.executor.ExecutorThreadsDumpDTO;
 import io.fabric8.kubernetes.api.model.Event;
 import io.fabric8.kubernetes.api.model.Node;
 import io.fabric8.kubernetes.api.model.Pod;
@@ -57,6 +59,8 @@ public class K8sSparkCluster extends SparkCluster {
 
     protected final KubernetesClient k8sClient;
 
+    protected final K8sSparkAppExecutorThreadsService executorThreadsService;
+
     @Nullable
     protected final String k8sNamespace;
 
@@ -92,6 +96,7 @@ public class K8sSparkCluster extends SparkCluster {
         super(src);
         this.k8sNamespace = src.getK8sNamespace();
         this.k8sClient = createKubernetesClient(src);
+        this.executorThreadsService = new K8sSparkAppExecutorThreadsService(k8sClient);
 
         String eventLogDirUri = Objects.requireNonNull(src.getEventLogDirUri(),
                 "eventLogDirUri is required for Spark Cluster type SparkEventLogDir_K8s: " + clusterName);
@@ -437,6 +442,14 @@ public class K8sSparkCluster extends SparkCluster {
             }
         }
         return res;
+    }
+
+    public ExecutorThreadsDumpDTO getExecutorThreadsDump(K8sSparkClusterApp app, String executorId) {
+        return executorThreadsService.getExecutorThreadsDump(app, executorId);
+    }
+
+    public List<ExecutorThreadsDumpDTO> getAllExecutorsThreadsDump(K8sSparkClusterApp app) {
+        return executorThreadsService.getAllExecutorsThreadsDump(app);
     }
 
     // Periodic sweep: persists the summary of any cached app that has reached a terminal

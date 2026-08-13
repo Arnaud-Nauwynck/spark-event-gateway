@@ -1,10 +1,26 @@
 @if (sparkAppKey(); as key) {
   <app-breadcrumb [sparkAppKey]="key" />
 
-  <h3>Spark App {{ key.displayText }} - Executors</h3>
+  <div class="d-flex align-items-center justify-content-between">
+    <h3>Spark App {{ key.displayText }} - Executors</h3>
+    <a class="btn btn-sm btn-outline-secondary" [routerLink]="key.baseRouteUrl + '/executors/threads'">All Threads</a>
+  </div>
 
   @if (sparkAppSummary(); as summary) {
     <app-executors-timeline [executors]="summary.executorSummaries" />
+    <table class="table table-sm w-auto">
+      <thead>
+        <tr><th>Executor</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (executor of summary.executorSummaries; track executor.executorId) {
+          <tr>
+            <td>{{ executor.executorId }}</td>
+            <td><a [routerLink]="key.baseRouteUrl + '/executor/' + executor.executorId + '/threads'">Threads</a></td>
+          </tr>
+        }
+      </tbody>
+    </table>
   } @else {
     <p>Loading...</p>
   }

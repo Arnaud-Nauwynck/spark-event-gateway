@@ -1,5 +1,5 @@
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, RouterLink} from '@angular/router';
 
 import {SparkApiService} from '../../../services/SparkApiService';
 import {SparkAppSummary} from '../../../model/summary/SparkAppSummary';
@@ -11,6 +11,7 @@ import {ExecutorsTimelineComponent} from '../../../features/sparkapp-summary/exe
 @Component({
   selector: 'app-spark-app-executors-page',
   imports: [
+    RouterLink,
     AppBreadcrumbComponent,
     ExecutorsTimelineComponent,
   ],

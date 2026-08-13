@@ -1,0 +1,30 @@
+@if (sparkAppKey(); as key) {
+  <app-breadcrumb [sparkAppKey]="key" />
+
+  <div class="d-flex align-items-center justify-content-between">
+    <h3>Spark App {{ key.displayText }} - All Executors Threads</h3>
+    <button class="btn btn-sm btn-outline-secondary" (click)="reload()" [disabled]="loading()">Refresh</button>
+  </div>
+
+  @if (error(); as err) {
+    <div class="alert alert-danger">{{ err }}</div>
+  } @else if (loading()) {
+    <p>Loading...</p>
+  } @else {
+    @for (dump of executorDumps(); track dump.executorId) {
+      <div class="card mb-3">
+        <div class="card-header">
+          Executor {{ dump.executorId }}
+          <span class="text-muted small ms-2">{{ dump.threads?.length ?? 0 }} threads</span>
+        </div>
+        <div class="card-body">
+          <app-thread-dump [threads]="dump.threads ?? []" />
+        </div>
+      </div>
+    } @empty {
+      <p>No executors found.</p>
+    }
+  }
+} @else {
+  <p>Invalid Spark App key</p>
+}

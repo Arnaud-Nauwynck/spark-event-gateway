@@ -15,9 +15,11 @@ import fr.an.spark.gateway.utils.MapUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -107,6 +109,17 @@ public class RemoteDirSparkClusterApp extends SparkClusterApp {
             return SparkAppSummaryBuilder.readJson(reader);
         } catch (IOException ex) {
             throw new RuntimeException("Failed to read summary event log for " + appKey, ex);
+        }
+    }
+
+    @Override
+    protected void persistAppSummary(SparkAppSummaryDTO summary) {
+        // NB: only supported for writable (ex: local) remote dirs - appDir.openOutputStream(..)
+        // throws UnsupportedOperationException for read-only backends.
+        try (var writer = new BufferedWriter(new OutputStreamWriter(appDir.openOutputStream(appName + SPARK_APP_SUMMARY_SUFFIX)))) {
+            SparkAppSummaryBuilder.writeJson(writer, summary);
+        } catch (IOException ex) {
+            throw new RuntimeException("Failed to write summary event log for " + appKey, ex);
         }
     }
 

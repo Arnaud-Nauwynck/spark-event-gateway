@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.utils;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.val;
 
@@ -34,6 +35,14 @@ public class JsonUtils {
     public static <T> T parseJson(String json, Class<T> clss) {
         try {
             return jsonReader.readValue(json, clss);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public static <T> T parseJson(String json, TypeReference<T> typeRef) {
+        try {
+            return jsonReader.readValue(json, typeRef);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

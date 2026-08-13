@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.val;
 
 import java.io.*;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.Consumer;
 
@@ -179,7 +180,8 @@ public class SparkAppSummaryBuilder {
                 repeatedLongestSqlExecsPerCallSites, //
                 repeatedLongestTopLevelJobExecsPerCallSites, //
                 templateDictionariesEntries, //
-                null
+                null, //
+                new ArrayList<>()
                 );
     }
 

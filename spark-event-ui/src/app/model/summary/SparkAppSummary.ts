@@ -2,7 +2,8 @@ import {
   ExecutorSummaryDTO,
   K8sPodEventSummaryDTO,
   RepeatedLongestSqlExecsPerCallSiteDTO,
-  RepeatedLongestTopLevelJobExecsPerCallSiteDTO, SparkApplicationConfigDTO, SparkAppMetricsDTO, SparkAppSummaryDTO
+  RepeatedLongestTopLevelJobExecsPerCallSiteDTO, SparkApplicationConfigDTO, SparkAppMetricsDTO, SparkAppSummaryDTO,
+  SparkAppCommentDTO
 } from '../../rest';
 import SparkSQLExecutionEventSummary, {SparkTopLevelJobExecEventSummary} from './SparkEventSummary';
 import {CallSiteTemplated, TemplateDictionariesRegistry} from '../templates/TemplateDictionariesRegistry';
@@ -80,6 +81,8 @@ export class SparkAppSummary {
 
   recentPodEvents: K8sPodEventSummaryDTO[] = [];
 
+  comments: SparkAppCommentDTO[] = [];
+
   constructor(clusterName: string, sparkAppName: string,
               sparkAppConfig: SparkApplicationConfigDTO,
               appMetrics: SparkAppMetricsDTO,
@@ -88,7 +91,8 @@ export class SparkAppSummary {
               repeatedLongestSqlExecsPerCallSites: RepeatedLongestSqlExecsPerCallSite[],
               repeatedLongestTopLevelExecsPerCallSites: RepeatedLongestTopLevelExecsPerCallSite[],
               recentPodEvents: K8sPodEventSummaryDTO[] = [],
-              executorSummaries: ExecutorSummaryDTO[] = []
+              executorSummaries: ExecutorSummaryDTO[] = [],
+              comments: SparkAppCommentDTO[] = []
               ) {
     this.clusterName = clusterName;
     this.sparkAppName = sparkAppName;
@@ -100,6 +104,7 @@ export class SparkAppSummary {
     this.repeatedLongestTopLevelExecsPerCallSites = repeatedLongestTopLevelExecsPerCallSites;
     this.recentPodEvents = recentPodEvents;
     this.executorSummaries = executorSummaries;
+    this.comments = comments;
   }
 
   static fromDTO(src: SparkAppSummaryDTO): SparkAppSummary {
@@ -131,7 +136,8 @@ export class SparkAppSummary {
       repeatedLongestSqlExecsPerCallSites,
       repeatedLongestTopLevelJobExecsPerCallSites,
       src.recentPodEvents ?? [],
-      src.executorSummaries ?? []);
+      src.executorSummaries ?? [],
+      src.comments ?? []);
   }
 
   sqlExecSummaryById(execId: number): SparkSQLExecutionEventSummary|undefined {

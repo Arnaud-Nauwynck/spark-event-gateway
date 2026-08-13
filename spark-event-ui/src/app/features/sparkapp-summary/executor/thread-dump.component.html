@@ -1,0 +1,44 @@
+<div class="thread-dump-filters d-flex gap-2 align-items-center mb-2">
+  <input type="text" class="form-control form-control-sm w-auto" placeholder="Filter by thread name"
+         [value]="nameFilter()" (input)="setNameFilter($any($event.target).value)" />
+  <select class="form-select form-select-sm w-auto" [value]="stateFilter()"
+          (change)="setStateFilter($any($event.target).value)">
+    <option value="">All states</option>
+    @for (state of threadStates(); track state) {
+      <option [value]="state">{{ state }}</option>
+    }
+  </select>
+  <span class="text-muted small">{{ filteredThreads().length }} / {{ threads().length }} threads</span>
+</div>
+
+<div class="accordion">
+  @for (t of filteredThreads(); track t.threadId) {
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" [attr.data-bs-target]="'#thread-' + t.threadId">
+          <span class="me-2">{{ t.threadName }}</span>
+          <span [class]="stateBadgeClass(t.threadState)">{{ t.threadState }}</span>
+          @if (t.isDaemon) {
+            <span class="badge text-bg-light ms-1">daemon</span>
+          }
+          <span class="text-muted small ms-2">#{{ t.threadId }}</span>
+          @if (t.blockedByLock) {
+            <span class="text-danger small ms-2">blocked by {{ t.blockedByLock }} (thread {{ t.blockedByThreadId }})</span>
+          }
+        </button>
+      </h2>
+      <div [id]="'thread-' + t.threadId" class="accordion-collapse collapse">
+        <div class="accordion-body">
+          @if (t.holdingLocks && t.holdingLocks.length > 0) {
+            <div class="mb-2 small">Holding locks: {{ t.holdingLocks.join(', ') }}</div>
+          }
+          <div class="stack-trace">
+            @for (f of t.stackTrace; track $index) {
+              <div>at {{ frameText(f) }}</div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

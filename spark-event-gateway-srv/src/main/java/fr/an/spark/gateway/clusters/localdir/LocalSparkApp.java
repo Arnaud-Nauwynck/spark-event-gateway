@@ -135,6 +135,11 @@ public class LocalSparkApp extends SparkClusterApp {
         }
     }
 
+    @Override
+    protected void persistAppSummary(SparkAppSummaryDTO summary) {
+        writeSparkAppSummaryFile(summary);
+    }
+
     protected void writeSparkAppSummaryFile(SparkAppSummaryDTO appSummary) {
         try (var writer = new BufferedWriter(new OutputStreamWriter(appDir.openOutputStream(appName + SPARK_APP_SUMMARY_SUFFIX)))) {
             SparkAppSummaryBuilder.writeJson(writer, appSummary);

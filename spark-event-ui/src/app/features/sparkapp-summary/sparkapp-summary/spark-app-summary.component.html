@@ -12,6 +12,15 @@
   }
 
   <div class="row">
+    <app-label-checkbox class="col-md-2" label="{{model.comments?.length ?? 0}} Comments" [(checked)]="showComments" />
+  </div>
+  @if(showComments) {
+    <div class="row">
+      <app-spark-app-comments class="col-md-12" [sparkAppKey]="model.sparkAppKey" [comments]="model.comments" />
+    </div>
+  }
+
+  <div class="row">
     <app-label-checkbox class="col-md-2" label="App Conf" [(checked)]="showAppConfig" />
     @if(showAppConfig) {
       <app-spark-app-config class="col-md-10" [model]="model.sparkAppConfig" />

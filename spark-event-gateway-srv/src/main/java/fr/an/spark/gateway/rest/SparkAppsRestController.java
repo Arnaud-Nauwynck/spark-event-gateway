@@ -3,6 +3,7 @@ package fr.an.spark.gateway.rest;
 import fr.an.spark.gateway.clusters.SparkAppNamePatternDetector;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClustersService;
+import fr.an.spark.gateway.clusters.k8s.K8sSparkCluster;
 import fr.an.spark.gateway.clusters.k8s.K8sSparkClusterApp;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeFilterMatcher;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventFilterMatcher;
@@ -20,8 +21,11 @@ import fr.an.spark.gateway.dto.clusters.K8sScheduledSparkApplicationSummaryDTO;
 import fr.an.spark.gateway.dto.clusters.SparkAppNamePatternDTO;
 import fr.an.spark.gateway.dto.clusters.SparkClusterDTO;
 import fr.an.spark.gateway.dto.clusters.SqlExecutionEventsDTO;
+import fr.an.spark.gateway.dto.eventSummary.SparkAppCommentCreateDTO;
+import fr.an.spark.gateway.dto.eventSummary.SparkAppCommentDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
 import fr.an.spark.gateway.dto.eventSummary.SparkEventSummaryDTO;
+import fr.an.spark.gateway.dto.executor.ExecutorThreadsDumpDTO;
 import fr.an.spark.gateway.dto.sql.NodeDuplicatesWithinSqlExecAnalysisDTO;
 import fr.an.spark.gateway.utils.DtoMapper;
 import fr.an.spark.gateway.utils.LsUtils;
@@ -259,6 +263,77 @@ public class SparkAppsRestController {
         }
         List<K8sPodEventInfo> matched = K8sPodEventFilterMatcher.filter(k8sApp.getRecentPodEvents(), filter);
         return dtoMapper.map(matched, K8sPodEventSummaryDTO.class);
+    }
+
+    @GetMapping("/cluster/{clusterName}/spark-app/{sparkAppName}/comments")
+    public List<SparkAppCommentDTO> listComments(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName) {
+        var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
+        return app.listComments();
+    }
+
+    @PostMapping("/cluster/{clusterName}/spark-app/{sparkAppName}/comments")
+    public SparkAppCommentDTO addComment(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName,
+            @RequestBody SparkAppCommentCreateDTO req) {
+        var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
+        return app.addComment(req);
+    }
+
+    @PutMapping("/cluster/{clusterName}/spark-app/{sparkAppName}/comments/{commentId}")
+    public SparkAppCommentDTO updateComment(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName,
+            @PathVariable("commentId") String commentId,
+            @RequestBody SparkAppCommentCreateDTO req) {
+        var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
+        return app.updateComment(commentId, req);
+    }
+
+    @DeleteMapping("/cluster/{clusterName}/spark-app/{sparkAppName}/comments/{commentId}")
+    public void deleteComment(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName,
+            @PathVariable("commentId") String commentId) {
+        var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
+        app.deleteComment(commentId);
+    }
+
+    @GetMapping(path = "/cluster/{clusterName}/spark-app/{sparkAppName}/executor/{executorId}/threads")
+    public ExecutorThreadsDumpDTO getExecutorThreadsDump(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName,
+            @PathVariable("executorId") String executorId) {
+        var cluster = requireK8sCluster(clusterName);
+        var app = requireK8sApp(clusterName, sparkAppName);
+        return cluster.getExecutorThreadsDump(app, executorId);
+    }
+
+    @GetMapping(path = "/cluster/{clusterName}/spark-app/{sparkAppName}/executors/threads")
+    public List<ExecutorThreadsDumpDTO> getAllExecutorsThreadsDump(
+            @PathVariable("clusterName") String clusterName,
+            @PathVariable("sparkAppName") String sparkAppName) {
+        var cluster = requireK8sCluster(clusterName);
+        var app = requireK8sApp(clusterName, sparkAppName);
+        return cluster.getAllExecutorsThreadsDump(app);
+    }
+
+    private K8sSparkCluster requireK8sCluster(String clusterName) {
+        var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        if (!(cluster instanceof K8sSparkCluster k8sCluster)) {
+            throw new IllegalArgumentException("Not a k8s Spark cluster: " + clusterName);
+        }
+        return k8sCluster;
+    }
+
+    private K8sSparkClusterApp requireK8sApp(String clusterName, String sparkAppName) {
+        var app = sparkAppsDiscoveryService.getClusterApp(clusterName, sparkAppName);
+        if (!(app instanceof K8sSparkClusterApp k8sApp)) {
+            throw new IllegalArgumentException("Not a k8s Spark app: " + clusterName + "/" + sparkAppName);
+        }
+        return k8sApp;
     }
 
     @GetMapping(path = "/cluster/{clusterName}/spark-app/{sparkAppName}/sql/{sqlId}/node-duplicates-analysis")

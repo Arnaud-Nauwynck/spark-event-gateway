@@ -11,7 +11,9 @@ import {
   NewCallSiteLongTemplateEventSummaryDTO,
   NewCallSiteShortTemplateEventSummaryDTO,
   NewPlanDescriptionTemplateEventSummaryDTO,
-  NodeDuplicatesWithinSqlExecAnalysisDTO, SparkAppNamePatternDTO, SparkAppSummaryDTO, SparkClusterDTO, SparkEventSummaryDTO, SqlExecutionEventsDTO
+  NodeDuplicatesWithinSqlExecAnalysisDTO, SparkAppNamePatternDTO, SparkAppSummaryDTO, SparkClusterDTO, SparkEventSummaryDTO, SqlExecutionEventsDTO,
+  SparkAppCommentDTO, SparkAppCommentCreateDTO,
+  ExecutorThreadsDumpDTO
 } from '../rest';
 import {SparkEvent as SparkEventDTO} from '../rest';
 
@@ -280,6 +282,53 @@ export class SparkApiService {
     const replayEvents = (upToEventNumOpt)? events.filter(x => x.eventNum <= upToEventNumOpt) : events;
     replay.onEvents(replayEvents);
     return replay.findSqlExec(sqlId);
+  }
+
+  addComment$(sparkAppKey: SparkAppKey, req: SparkAppCommentCreateDTO): Observable<SparkAppCommentDTO> {
+    const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + '/comments';
+    return this.httpClient.post<SparkAppCommentDTO>(reqUrl, req).pipe(
+      map(comment => {
+        this.sparkAppSummary$(sparkAppKey).subscribe(summary => summary?.comments.push(comment));
+        return comment;
+      })
+    );
+  }
+
+  updateComment$(sparkAppKey: SparkAppKey, commentId: string, req: SparkAppCommentCreateDTO): Observable<SparkAppCommentDTO> {
+    const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + '/comments/' + commentId;
+    return this.httpClient.put<SparkAppCommentDTO>(reqUrl, req).pipe(
+      map(comment => {
+        this.sparkAppSummary$(sparkAppKey).subscribe(summary => {
+          if (!summary) return;
+          const idx = summary.comments.findIndex(c => c.id === commentId);
+          if (idx >= 0) summary.comments[idx] = comment;
+        });
+        return comment;
+      })
+    );
+  }
+
+  deleteComment$(sparkAppKey: SparkAppKey, commentId: string): Observable<void> {
+    const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + '/comments/' + commentId;
+    return this.httpClient.delete<void>(reqUrl).pipe(
+      map(res => {
+        this.sparkAppSummary$(sparkAppKey).subscribe(summary => {
+          if (!summary) return;
+          summary.comments = summary.comments.filter(c => c.id !== commentId);
+        });
+        return res;
+      })
+    );
+  }
+
+  executorThreadsDump$(sparkAppKey: SparkAppKey, executorId: string): Observable<ExecutorThreadsDumpDTO> {
+    const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + `/executor/${encodeURIComponent(executorId)}/threads`;
+    return this.httpClient.get<ExecutorThreadsDumpDTO>(reqUrl);
+  }
+
+  allExecutorsThreadsDump$(sparkAppKey: SparkAppKey): Observable<ExecutorThreadsDumpDTO[]> {
+    const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + '/executors/threads';
+    return this.httpClient.get<ExecutorThreadsDumpDTO[]>(reqUrl);
   }
 
   performSparkPlanNodeDuplicatesAnalysis$(sqlExecKey: SparkSqlExecKey): Observable<NodeDuplicatesWithinSqlExecAnalysisDTO> {

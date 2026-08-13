@@ -341,6 +341,29 @@ public class K8sSparkClusterApp extends SparkClusterApp {
         }
     }
 
+    /**
+     * Persists comment edits into the day-partitioned summary store, so they survive restarts
+     * the same way a finished app's computed summary does. Requires this app to already be
+     * resolvable to a day-partitioned location (persisted summaryOutputDir configured, known
+     * k8s applicationId, and a resolvable start day) - otherwise comment edits cannot be persisted
+     * yet (ex: app not yet observed via the k8s Informer).
+     */
+    @Override
+    protected void persistAppSummary(SparkAppSummaryDTO summary) {
+        if (summaryOutputDir == null) {
+            throw new UnsupportedOperationException("No summaryOutputDir configured for cluster " + clusterName + ", cannot persist comments for " + appKey);
+        }
+        String sparkApplicationId = getApplicationId();
+        if (sparkApplicationId == null) {
+            throw new UnsupportedOperationException("Unknown k8s applicationId yet for " + appKey + ", cannot persist comments");
+        }
+        LocalDate day = resolveStartDay(summary);
+        if (day == null) {
+            throw new UnsupportedOperationException("Cannot resolve start day for " + appKey + ", cannot persist comments");
+        }
+        K8sSparkAppSummaryStore.write(summaryOutputDir, day, sparkApplicationId, summary);
+    }
+
     protected SparkAppSummaryDTO buildSummaryFromEventLogs() {
         // NB: the shared k8s history dir is treated as read-only; this only builds the summary
         // in-memory. Persisting it (if the app is finished) is the sweep's responsibility - see

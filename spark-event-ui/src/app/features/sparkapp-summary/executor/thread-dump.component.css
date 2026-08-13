@@ -1,0 +1,5 @@
+.stack-trace {
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 0.85rem;
+  margin-bottom: 0;
+}

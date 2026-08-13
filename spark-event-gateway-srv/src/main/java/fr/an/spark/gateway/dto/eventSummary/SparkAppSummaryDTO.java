@@ -42,6 +42,9 @@ public class SparkAppSummaryDTO {
     /** recent k8s Events referencing this app's driver/executor pods, if running on a K8sSparkCluster. */
     public List<K8sPodEventSummaryDTO> recentPodEvents;
 
+    /** user-defined comments attached to this app, persisted alongside the rest of this summary. */
+    public List<SparkAppCommentDTO> comments;
+
     @NoArgsConstructor @AllArgsConstructor
     public static class RepeatedLongestSqlExecsPerCallSiteDTO {
         public CallSiteTemplatedStringDTO callSite;
