@@ -178,7 +178,8 @@ public class SparkAppSummaryBuilder {
                 longestTopLevelJobExecs, //
                 repeatedLongestSqlExecsPerCallSites, //
                 repeatedLongestTopLevelJobExecsPerCallSites, //
-                templateDictionariesEntries
+                templateDictionariesEntries, //
+                null
                 );
     }
 

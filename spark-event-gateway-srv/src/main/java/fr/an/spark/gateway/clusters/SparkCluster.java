@@ -13,11 +13,6 @@ public abstract class SparkCluster {
 
     public final String clusterName;
 
-    protected final Object appListLock = new Object();
-
-    // @GuardedBy("appListLock")
-    protected final Map<SparkClusterAppKey, SparkClusterApp> _cachedApps = new LinkedHashMap<>();
-
     @Getter
     protected final TopEventSummariesRetainConf topEventSummariesRetainPolicy = new TopEventSummariesRetainConf();
 

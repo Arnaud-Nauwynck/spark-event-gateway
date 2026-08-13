@@ -1,4 +1,4 @@
-package fr.an.spark.gateway.clusters.k8s;
+package fr.an.spark.gateway.clusters.k8s.resources;
 
 import io.fabric8.kubernetes.api.model.ContainerStatus;
 import io.fabric8.kubernetes.api.model.Pod;
@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lightweight, immutable snapshot of the k8s {@link Pod} fields useful for diagnosing a Spark
- * driver/executor pod (phase/conditions, per-container status, resource requests/limits, node).
- * Rebuilt (not mutated) each time the source Pod is added/updated by the Pods Informer.
+ * k8s {@link Pod} info
+ *
+ * useful for diagnosing a Spark driver/executor pod (phase/conditions, per-container status, resource requests/limits, node).
  */
 @Getter
 public class K8sPodInfo {

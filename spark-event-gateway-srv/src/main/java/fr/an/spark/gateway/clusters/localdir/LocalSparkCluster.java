@@ -19,8 +19,14 @@ public class LocalSparkCluster extends SparkCluster {
     protected final LocalRemoteDir sourceLocalDir;
     protected final LocalRemoteDir destSummaryLocalDir;
 
+    protected final Object appListLock = new Object();
+
+    // @GuardedBy("appListLock")
+    protected final Map<SparkClusterAppKey, SparkClusterApp> _cachedApps = new LinkedHashMap<>();
+
     // @GuardedBy("appListLock")
     protected long lastScanAppListsTime;
+
     // @GuardedBy("appListLock")
     protected long maxCachedAppsAgeMillis = 60_000;
 

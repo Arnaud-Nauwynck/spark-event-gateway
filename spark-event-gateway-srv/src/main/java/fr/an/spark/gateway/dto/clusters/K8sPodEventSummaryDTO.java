@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO mirroring {@code fr.an.spark.gateway.clusters.k8s.K8sPodEventInfo}: a k8s Event
+ * DTO mirroring {@code fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo}: a k8s Event
  * (ex: FailedScheduling, OOMKilled, ImagePullBackOff, Pulled, Started, ...) referencing one of a
  * Spark app's driver/executor pods.
  */

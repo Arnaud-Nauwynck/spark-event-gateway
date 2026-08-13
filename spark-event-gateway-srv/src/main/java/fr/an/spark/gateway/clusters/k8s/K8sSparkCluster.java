@@ -6,6 +6,9 @@ import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationList;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeInfo;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodInfo;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
@@ -18,6 +21,7 @@ import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import io.fabric8.kubernetes.client.informers.ResourceEventHandler;
 import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
+import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hadoop.conf.Configuration;
 
@@ -44,18 +48,24 @@ public class K8sSparkCluster extends SparkCluster {
     public static final String LABEL_SPARK_APP_NAME = "sparkoperator.k8s.io/app-name";
 
     protected final KubernetesClient k8sClient;
+
+    @Nullable
     protected final String k8sNamespace;
 
     protected final AbstractRemoteDir eventLogDir;
 
     protected final SharedIndexInformer<SparkApplication> sparkApplicationInformer;
     protected final SharedIndexInformer<Pod> podInformer;
-    protected final SharedIndexInformer<Event> eventInformer;
     protected final SharedIndexInformer<Node> nodeInformer;
+    protected final SharedIndexInformer<Event> eventInformer;
 
     /** cluster-wide (not per-app) nodeName -> latest Node snapshot, from the Nodes Informer. */
+    // protected final Map<String, K8sNodeInfo> _cachedNodes = new LinkedHashMap<>();
+
+    protected final Object appListLock = new Object();
+
     // @GuardedBy("appListLock")
-    protected final Map<String, K8sNodeInfo> _cachedNodes = new LinkedHashMap<>();
+    protected final Map<SparkClusterAppKey, SparkClusterApp> _cachedApps = new LinkedHashMap<>();
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -263,7 +273,7 @@ public class K8sSparkCluster extends SparkCluster {
     protected void onNodeAddOrUpdate(Node node) {
         var nodeInfo = new K8sNodeInfo(node);
         synchronized (appListLock) {
-            _cachedNodes.put(nodeInfo.getNodeName(), nodeInfo);
+            // _cachedNodes.put(nodeInfo.getNodeName(), nodeInfo);
             for (var app : _cachedApps.values()) {
                 ((K8sSparkClusterApp) app).syncNode(nodeInfo);
             }
@@ -275,7 +285,7 @@ public class K8sSparkCluster extends SparkCluster {
             return;
         }
         synchronized (appListLock) {
-            _cachedNodes.remove(node.getMetadata().getName());
+            // _cachedNodes.remove(node.getMetadata().getName());
         }
     }
 

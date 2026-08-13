@@ -1,4 +1,4 @@
-package fr.an.spark.gateway.clusters.k8s;
+package fr.an.spark.gateway.clusters.k8s.resources;
 
 import io.fabric8.kubernetes.api.model.Node;
 import io.fabric8.kubernetes.api.model.NodeCondition;

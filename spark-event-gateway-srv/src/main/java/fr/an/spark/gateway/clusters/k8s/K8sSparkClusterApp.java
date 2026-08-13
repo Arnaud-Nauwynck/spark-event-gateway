@@ -6,6 +6,9 @@ import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.SparkEventFileSummary;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationStatus;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeInfo;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodInfo;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteFile;
 import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
@@ -16,6 +19,7 @@ import fr.an.spark.gateway.eventlog.model.SparkEvent;
 import fr.an.spark.gateway.utils.JsonUtils;
 import fr.an.spark.gateway.utils.LsUtils;
 import fr.an.spark.gateway.utils.MapUtils;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -34,8 +38,9 @@ import java.util.NoSuchElementException;
 import java.util.Queue;
 
 /**
- * {@link SparkClusterApp} implementation for a Spark app running on Kubernetes. Two independent
- * sources feed this object's state:
+ * {@link SparkClusterApp} implementation for a Spark app running on Kubernetes.
+ * </p>
+ * Two independent sources feed this object's state:
  * <ul>
  *   <li>the k8s {@code SparkApplication} custom resource (via {@code K8sSparkCluster}'s Informer),
  *       giving near-realtime {@link #applicationId}, {@link #state}, {@link #executorPodStates};</li>
@@ -44,29 +49,31 @@ import java.util.Queue;
  * </ul>
  */
 @Slf4j
+@Getter
 public class K8sSparkClusterApp extends SparkClusterApp {
 
     private static final String SPARK_APP_SUMMARY_SUFFIX = "-sparkapp-summary.json";
     private static final String SPARK_EVENT_SUMMARIES_SUFFIX = "-sparkevent-summaries.json";
 
-    private volatile AbstractRemoteDir appDir;
+    private static final int MAX_RETAINED_POD_EVENTS = 200;
+
+    private AbstractRemoteDir appDir;
 
     /**
      * name of the k8s namespace/resource this app's SparkApplication CRD lives in, if discovered
      * via the Informer. Null if this app was only discovered by scanning the event-log dir.
      */
-    private volatile String k8sNamespace;
+    private String k8sNamespace;
 
     /** latest SparkApplication CRD, as synced by {@code K8sSparkCluster}'s Informer. */
-    private volatile SparkApplication sparkApplicationResource;
+    private SparkApplication sparkApplicationResource;
 
     /** dynamic allocation settings, parsed once from spec.sparkConf/spec.dynamicAllocation on first sync. */
-    private volatile K8sSparkDynamicAllocationInfo dynamicAllocationInfo;
+    private K8sSparkDynamicAllocationInfo dynamicAllocationInfo;
 
     /** driver/executor cpu+memory requests, parsed once from spec.sparkConf on first sync. */
-    private volatile K8sSparkResourceRequestsInfo resourceRequestsInfo;
+    private K8sSparkResourceRequestsInfo resourceRequestsInfo;
 
-    private static final int MAX_RETAINED_POD_EVENTS = 200;
 
     /** podName -> latest Pod snapshot (phase/conditions/containerStatuses/requests+limits/nodeName), from the Pods Informer. */
     private final Map<String, K8sPodInfo> podInfos = new LinkedHashMap<>();
@@ -85,18 +92,6 @@ public class K8sSparkClusterApp extends SparkClusterApp {
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-
-    public SparkApplication getSparkApplicationResource() {
-        return sparkApplicationResource;
-    }
-
-    public K8sSparkDynamicAllocationInfo getDynamicAllocationInfo() {
-        return dynamicAllocationInfo;
-    }
-
-    public K8sSparkResourceRequestsInfo getResourceRequestsInfo() {
-        return resourceRequestsInfo;
-    }
 
     public String getDriverPodName() {
         var status = (sparkApplicationResource != null) ? sparkApplicationResource.getStatus() : null;
@@ -122,13 +117,6 @@ public class K8sSparkClusterApp extends SparkClusterApp {
         this.appDir = appDir;
     }
 
-    public synchronized Map<String, K8sPodInfo> getPodInfos() {
-        return Map.copyOf(podInfos);
-    }
-
-    public synchronized Map<String, K8sNodeInfo> getNodeInfos() {
-        return Map.copyOf(nodeInfos);
-    }
 
     public synchronized List<K8sPodEventInfo> getRecentPodEvents() {
         return List.copyOf(recentPodEvents);
