@@ -1,0 +1,35 @@
+<div class="d-flex align-items-center justify-content-between">
+  <h3>
+    <a routerLink="/flame-graphs">Flame Graphs</a> / {{ name() }}
+  </h3>
+  <div class="d-flex gap-2">
+    <button class="btn btn-sm btn-outline-secondary" (click)="reload()" [disabled]="loading()">Refresh</button>
+    @if (detail()?.summary?.status === 'RUNNING') {
+      <button class="btn btn-sm btn-outline-warning" (click)="suspend()">Suspend</button>
+    } @else {
+      <button class="btn btn-sm btn-outline-success" (click)="start()">Start</button>
+    }
+  </div>
+</div>
+
+@if (error(); as err) {
+  <div class="alert alert-danger">{{ err }}</div>
+} @else if (loading() && !detail()) {
+  <p>Loading...</p>
+} @else if (detail(); as d) {
+  <div class="d-flex gap-4 small text-muted mb-2">
+    <span>Cluster: {{ d.summary?.clusterName }}</span>
+    <span>Spark App: {{ d.summary?.sparkAppName }}</span>
+    <span>Status: {{ d.summary?.status }}</span>
+    <span>Poll interval: {{ d.summary?.pollIntervalMillis }}ms</span>
+    <span>Samples: {{ d.summary?.sampleCount }}</span>
+    <span>Total count: {{ d.summary?.totalCount }}</span>
+    @if (d.summary?.lastErrorMessage; as errMsg) {
+      <span class="text-danger">Last error: {{ errMsg }}</span>
+    }
+  </div>
+
+  <app-flame-graph-chart [root]="d.root" />
+} @else {
+  <p>Not found.</p>
+}

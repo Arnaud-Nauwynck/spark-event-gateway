@@ -1,0 +1,25 @@
+.flame-graph-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.flame-cell-group {
+  cursor: pointer;
+}
+
+.flame-cell {
+  stroke: var(--bs-body-bg, #fff);
+  stroke-width: 0.5;
+}
+
+.flame-cell-group:hover .flame-cell {
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.flame-cell-label {
+  font-size: 10px;
+  fill: #1a1a1a;
+  pointer-events: none;
+  clip-path: inset(0);
+}

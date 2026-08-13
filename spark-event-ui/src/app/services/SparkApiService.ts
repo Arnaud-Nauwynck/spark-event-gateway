@@ -13,7 +13,8 @@ import {
   NewPlanDescriptionTemplateEventSummaryDTO,
   NodeDuplicatesWithinSqlExecAnalysisDTO, SparkAppNamePatternDTO, SparkAppSummaryDTO, SparkClusterDTO, SparkEventSummaryDTO, SqlExecutionEventsDTO,
   SparkAppCommentDTO, SparkAppCommentCreateDTO,
-  ExecutorThreadsDumpDTO
+  ExecutorThreadsDumpDTO,
+  FlameGraphCreateDTO, FlameGraphDetailDTO, FlameGraphSummaryDTO
 } from '../rest';
 import {SparkEvent as SparkEventDTO} from '../rest';
 
@@ -329,6 +330,30 @@ export class SparkApiService {
   allExecutorsThreadsDump$(sparkAppKey: SparkAppKey): Observable<ExecutorThreadsDumpDTO[]> {
     const reqUrl = this.sparkAppRequestUrl(sparkAppKey) + '/executors/threads';
     return this.httpClient.get<ExecutorThreadsDumpDTO[]>(reqUrl);
+  }
+
+  createFlameGraph$(req: FlameGraphCreateDTO): Observable<FlameGraphSummaryDTO> {
+    return this.httpClient.post<FlameGraphSummaryDTO>('/api/flame-graphs', req);
+  }
+
+  listFlameGraphs$(): Observable<FlameGraphSummaryDTO[]> {
+    return this.httpClient.get<FlameGraphSummaryDTO[]>('/api/flame-graphs');
+  }
+
+  getFlameGraphDetail$(name: string): Observable<FlameGraphDetailDTO> {
+    return this.httpClient.get<FlameGraphDetailDTO>(`/api/flame-graphs/${encodeURIComponent(name)}`);
+  }
+
+  startFlameGraph$(name: string): Observable<FlameGraphSummaryDTO> {
+    return this.httpClient.post<FlameGraphSummaryDTO>(`/api/flame-graphs/${encodeURIComponent(name)}/start`, {});
+  }
+
+  suspendFlameGraph$(name: string): Observable<FlameGraphSummaryDTO> {
+    return this.httpClient.post<FlameGraphSummaryDTO>(`/api/flame-graphs/${encodeURIComponent(name)}/suspend`, {});
+  }
+
+  deleteFlameGraph$(name: string): Observable<void> {
+    return this.httpClient.delete<void>(`/api/flame-graphs/${encodeURIComponent(name)}`);
   }
 
   performSparkPlanNodeDuplicatesAnalysis$(sqlExecKey: SparkSqlExecKey): Observable<NodeDuplicatesWithinSqlExecAnalysisDTO> {
