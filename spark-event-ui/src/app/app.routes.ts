@@ -26,6 +26,7 @@ import {K8sScheduledSparkApplicationsPage} from './routes/k8s-scheduled-spark-ap
 import {SparkClusterScheduledSparkApplicationsPage} from './routes/cluster/spark-cluster-scheduled-spark-applications-page';
 import {FlameGraphsPage} from './routes/flamegraph/flame-graphs-page';
 import {FlameGraphDetailPage} from './routes/flamegraph/flame-graph-detail-page';
+import {ThreadDumpClassificationsPage} from './routes/threadclassification/thread-dump-classifications-page';
 
 const PATH_clusterApp = 'cluster/:clusterName/spark-app/:sparkAppName';
 
@@ -40,6 +41,7 @@ export const ROUTES: Routes = [
   { path: 'k8s-scheduled-spark-applications', component: K8sScheduledSparkApplicationsPage},
   { path: 'flame-graphs', component: FlameGraphsPage},
   { path: 'flame-graphs/:name', component: FlameGraphDetailPage},
+  { path: 'thread-dump-classifications', component: ThreadDumpClassificationsPage},
   { path: 'cluster/:clusterName', component: SparkClusterPage},
   { path: 'cluster/:clusterName/nodes', component: SparkClusterNodesPage},
   { path: 'cluster/:clusterName/pods', component: SparkClusterPodsPage},

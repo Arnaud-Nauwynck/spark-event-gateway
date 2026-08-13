@@ -32,6 +32,14 @@ public class JsonUtils {
         }
     }
 
+    public static <T> T readJson(Reader reader, TypeReference<T> typeRef) {
+        try {
+            return jsonReader.readValue(reader, typeRef);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     public static <T> T parseJson(String json, Class<T> clss) {
         try {
             return jsonReader.readValue(json, clss);

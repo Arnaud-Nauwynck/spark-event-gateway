@@ -14,7 +14,9 @@ import {
   NodeDuplicatesWithinSqlExecAnalysisDTO, SparkAppNamePatternDTO, SparkAppSummaryDTO, SparkClusterDTO, SparkEventSummaryDTO, SqlExecutionEventsDTO,
   SparkAppCommentDTO, SparkAppCommentCreateDTO,
   ExecutorThreadsDumpDTO,
-  FlameGraphCreateDTO, FlameGraphDetailDTO, FlameGraphSummaryDTO
+  FlameGraphCreateDTO, FlameGraphDetailDTO, FlameGraphSummaryDTO,
+  ThreadDumpClassificationCreateDTO, ThreadDumpClassificationRuleDTO, ThreadDumpClassificationMatchDTO,
+  ThreadDumpDTO
 } from '../rest';
 import {SparkEvent as SparkEventDTO} from '../rest';
 
@@ -354,6 +356,26 @@ export class SparkApiService {
 
   deleteFlameGraph$(name: string): Observable<void> {
     return this.httpClient.delete<void>(`/api/flame-graphs/${encodeURIComponent(name)}`);
+  }
+
+  listThreadDumpClassifications$(): Observable<ThreadDumpClassificationRuleDTO[]> {
+    return this.httpClient.get<ThreadDumpClassificationRuleDTO[]>('/api/thread-dump-classifications');
+  }
+
+  createThreadDumpClassification$(req: ThreadDumpClassificationCreateDTO): Observable<ThreadDumpClassificationRuleDTO> {
+    return this.httpClient.post<ThreadDumpClassificationRuleDTO>('/api/thread-dump-classifications', req);
+  }
+
+  updateThreadDumpClassification$(id: string, req: ThreadDumpClassificationCreateDTO): Observable<ThreadDumpClassificationRuleDTO> {
+    return this.httpClient.put<ThreadDumpClassificationRuleDTO>(`/api/thread-dump-classifications/${encodeURIComponent(id)}`, req);
+  }
+
+  deleteThreadDumpClassification$(id: string): Observable<void> {
+    return this.httpClient.delete<void>(`/api/thread-dump-classifications/${encodeURIComponent(id)}`);
+  }
+
+  classifyThreadDumps$(threads: ThreadDumpDTO[]): Observable<ThreadDumpClassificationMatchDTO[]> {
+    return this.httpClient.post<ThreadDumpClassificationMatchDTO[]>('/api/thread-dump-classifications/classify', threads);
   }
 
   performSparkPlanNodeDuplicatesAnalysis$(sqlExecKey: SparkSqlExecKey): Observable<NodeDuplicatesWithinSqlExecAnalysisDTO> {

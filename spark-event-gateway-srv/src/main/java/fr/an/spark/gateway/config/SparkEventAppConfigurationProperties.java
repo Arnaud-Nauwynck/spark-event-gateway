@@ -15,6 +15,9 @@ public class SparkEventAppConfigurationProperties {
     /** local dir where FlameGraphTrackerService persists one json file per flame graph. */
     protected String flameGraphOutputDir = "./data/flamegraphs";
 
+    /** local json file where user-defined ThreadDump classification rules are persisted. */
+    protected String threadDumpClassificationFile = "./data/thread-dump-classifications.json";
+
     public enum SparkClusterType {
         SparkEventLogDir_Local,
         SparkEventLogDir_K8s

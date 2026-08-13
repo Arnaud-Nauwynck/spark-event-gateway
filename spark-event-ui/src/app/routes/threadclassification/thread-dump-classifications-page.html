@@ -1,0 +1,87 @@
+<div class="d-flex align-items-center justify-content-between">
+  <h3>Thread Dump Classifications</h3>
+  <button class="btn btn-sm btn-outline-secondary" (click)="reload()" [disabled]="loading()">Refresh</button>
+</div>
+
+@if (error(); as err) {
+  <div class="alert alert-danger">{{ err }}</div>
+}
+
+<div class="card mb-3">
+  <div class="card-header">{{ isEditing ? 'Edit Rule' : 'New Rule' }}</div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-3">
+        <label class="form-label small">Name</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().name" (ngModelChange)="updateForm({name: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Thread Name Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: ^shuffle-.*"
+               [ngModel]="form().threadNameRegex" (ngModelChange)="updateForm({threadNameRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Stack Trace Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: java\.net\.SocketInputStream\.socketRead0"
+               [ngModel]="form().stackTraceRegex" (ngModelChange)="updateForm({stackTraceRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Comment</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().comment" (ngModelChange)="updateForm({comment: $event})" />
+      </div>
+    </div>
+    <div class="row g-2 mt-1 align-items-end">
+      <div class="col-auto">
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" id="idleCheck"
+                 [ngModel]="form().idle" (ngModelChange)="updateForm({idle: $event})" />
+          <label class="form-check-label" for="idleCheck">Idle</label>
+        </div>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" (click)="save()" [disabled]="saving()">{{ isEditing ? 'Update' : 'Create' }}</button>
+        @if (isEditing) {
+          <button class="btn btn-sm btn-outline-secondary ms-2" (click)="cancelEdit()">Cancel</button>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<table class="table table-sm table-hover">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Thread Name Regex</th>
+      <th>Stack Trace Regex</th>
+      <th>Comment</th>
+      <th>Idle</th>
+      <th>Updated</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (rule of rules(); track rule.id) {
+      <tr>
+        <td>{{ rule.name }}</td>
+        <td><code>{{ rule.threadNameRegex }}</code></td>
+        <td><code>{{ rule.stackTraceRegex }}</code></td>
+        <td>{{ rule.comment }}</td>
+        <td>
+          @if (rule.idle) {
+            <span class="badge text-bg-secondary">idle</span>
+          }
+        </td>
+        <td>{{ rule.updatedAtEpochMillis ? (rule.updatedAtEpochMillis | date:'medium') : '-' }}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-primary" (click)="edit(rule)">Edit</button>
+          <button class="btn btn-sm btn-outline-danger" (click)="remove(rule.id!)">Delete</button>
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="7" class="text-muted">No classification rules yet.</td></tr>
+    }
+  </tbody>
+</table>
