@@ -1,0 +1,30 @@
+<h1>Cluster {{clusterName()}}: Scheduled Spark Applications</h1>
+
+<div class="container-fluid mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label">Name contains</label>
+      <input type="text" class="form-control"
+             [ngModel]="nameContains()" (ngModelChange)="nameContains.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">Suspended</label>
+      <select class="form-select" [ngModel]="suspend()" (ngModelChange)="suspend.set($event)">
+        <option value="">Any</option>
+        <option value="true">Suspended</option>
+        <option value="false">Active</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-primary" (click)="search()" [disabled]="loading()">Search</button>
+    </div>
+  </div>
+</div>
+
+@if(loading()) {
+  <p>Loading...</p>
+} @else {
+  <p>{{scheduledApps().length}} scheduled spark application(s)</p>
+}
+
+<app-k8s-scheduled-spark-applications-table [scheduledApps]="scheduledApps()" heightStyle="600px" />

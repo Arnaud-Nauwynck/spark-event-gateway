@@ -12,6 +12,10 @@
   View K8s Pods
 </a>
 
+<a class="btn btn-sm btn-outline-secondary mb-2" [routerLink]="['/cluster', clusterName, 'scheduled-spark-applications']">
+  View Scheduled Spark Apps
+</a>
+
 @if(sparkCluster) {
 
   @if(sparkCluster.sparkAppSummaries) {

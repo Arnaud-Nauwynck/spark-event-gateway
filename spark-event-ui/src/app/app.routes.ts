@@ -20,6 +20,8 @@ import {K8sNodesPage} from './routes/k8s-node/k8s-nodes-page';
 import {K8sPodsPage} from './routes/k8s-pod/k8s-pods-page';
 import {SparkClusterPodsPage} from './routes/cluster/spark-cluster-pods-page';
 import {SparkClusterNodesPage} from './routes/cluster/spark-cluster-nodes-page';
+import {K8sScheduledSparkApplicationsPage} from './routes/k8s-scheduled-spark-application/k8s-scheduled-spark-applications-page';
+import {SparkClusterScheduledSparkApplicationsPage} from './routes/cluster/spark-cluster-scheduled-spark-applications-page';
 
 const PATH_clusterApp = 'cluster/:clusterName/spark-app/:sparkAppName';
 
@@ -31,9 +33,11 @@ export const ROUTES: Routes = [
   { path: 'clusters', component: SparkClustersTablePage},
   { path: 'k8s-nodes', component: K8sNodesPage},
   { path: 'k8s-pods', component: K8sPodsPage},
+  { path: 'k8s-scheduled-spark-applications', component: K8sScheduledSparkApplicationsPage},
   { path: 'cluster/:clusterName', component: SparkClusterPage},
   { path: 'cluster/:clusterName/nodes', component: SparkClusterNodesPage},
   { path: 'cluster/:clusterName/pods', component: SparkClusterPodsPage},
+  { path: 'cluster/:clusterName/scheduled-spark-applications', component: SparkClusterScheduledSparkApplicationsPage},
   { path: 'cluster/:clusterName/spark-app-name-patterns', component: SparkAppNamePatternsPage},
   { path: 'cluster/:clusterName/spark-apps-by-name-pattern', component: SparkAppsByNamePatternPage},
 

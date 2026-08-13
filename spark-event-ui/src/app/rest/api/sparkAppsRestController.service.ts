@@ -29,6 +29,10 @@ import { K8sPodFilterDTO } from '../model/k8sPodFilterDTO';
 // @ts-ignore
 import { K8sPodSummaryDTO } from '../model/k8sPodSummaryDTO';
 // @ts-ignore
+import { K8sScheduledSparkApplicationFilterDTO } from '../model/k8sScheduledSparkApplicationFilterDTO';
+// @ts-ignore
+import { K8sScheduledSparkApplicationSummaryDTO } from '../model/k8sScheduledSparkApplicationSummaryDTO';
+// @ts-ignore
 import { NodeDuplicatesWithinSqlExecAnalysisDTO } from '../model/nodeDuplicatesWithinSqlExecAnalysisDTO';
 // @ts-ignore
 import { SparkAppEventSummaries200ResponseInner } from '../model/sparkAppEventSummaries200ResponseInner';
@@ -664,6 +668,66 @@ export class SparkAppsRestControllerService extends BaseService {
 
     /**
      * @param clusterName
+     * @param k8sScheduledSparkApplicationFilterDTO
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public searchClusterK8sScheduledSparkApplications(clusterName: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<K8sScheduledSparkApplicationSummaryDTO>>;
+    public searchClusterK8sScheduledSparkApplications(clusterName: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<K8sScheduledSparkApplicationSummaryDTO>>>;
+    public searchClusterK8sScheduledSparkApplications(clusterName: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<K8sScheduledSparkApplicationSummaryDTO>>>;
+    public searchClusterK8sScheduledSparkApplications(clusterName: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (clusterName === null || clusterName === undefined) {
+            throw new Error('Required parameter clusterName was null or undefined when calling searchClusterK8sScheduledSparkApplications.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        let localVarHttpHeaderAcceptContentType: string | undefined = 'application/json';
+        if (localVarHttpHeaderAcceptContentType !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', localVarHttpHeaderAcceptContentType);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/cluster/${this.configuration.encodeParam({name: "clusterName", value: clusterName, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/scheduled-spark-applications/search`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<K8sScheduledSparkApplicationSummaryDTO>>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: k8sScheduledSparkApplicationFilterDTO,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * @param clusterName
      * @param k8sNodeFilterDTO
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -839,6 +903,68 @@ export class SparkAppsRestControllerService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: k8sPodFilterDTO,
+                params: localVarQueryParameters,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * @param clusterName
+     * @param k8sScheduledSparkApplicationFilterDTO
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public searchK8sScheduledSparkApplications(clusterName?: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<K8sScheduledSparkApplicationSummaryDTO>>;
+    public searchK8sScheduledSparkApplications(clusterName?: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<K8sScheduledSparkApplicationSummaryDTO>>>;
+    public searchK8sScheduledSparkApplications(clusterName?: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<K8sScheduledSparkApplicationSummaryDTO>>>;
+    public searchK8sScheduledSparkApplications(clusterName?: string, k8sScheduledSparkApplicationFilterDTO?: K8sScheduledSparkApplicationFilterDTO, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new HttpParams({encoder: this.encoder});
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>clusterName, 'clusterName');
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        let localVarHttpHeaderAcceptContentType: string | undefined = 'application/json';
+        if (localVarHttpHeaderAcceptContentType !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', localVarHttpHeaderAcceptContentType);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/k8s-scheduled-spark-applications/search`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<K8sScheduledSparkApplicationSummaryDTO>>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: k8sScheduledSparkApplicationFilterDTO,
                 params: localVarQueryParameters,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),

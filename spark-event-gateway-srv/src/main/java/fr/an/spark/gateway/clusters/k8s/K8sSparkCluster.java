@@ -4,12 +4,15 @@ import com.azure.identity.DefaultAzureCredentialBuilder;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.SparkClusterAppKey;
+import fr.an.spark.gateway.clusters.k8s.crd.ScheduledSparkApplication;
+import fr.an.spark.gateway.clusters.k8s.crd.ScheduledSparkApplicationList;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationList;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sAppPodInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodInfo;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sScheduledSparkApplicationInfo;
 import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
@@ -67,12 +70,16 @@ public class K8sSparkCluster extends SparkCluster {
     protected final Map<LocalDate, List<SparkAppSummaryDTO>> _pastDayCache = new ConcurrentHashMap<>();
 
     protected final SharedIndexInformer<SparkApplication> sparkApplicationInformer;
+    protected final SharedIndexInformer<ScheduledSparkApplication> scheduledSparkApplicationInformer;
     protected final SharedIndexInformer<Pod> podInformer;
     protected final SharedIndexInformer<Node> nodeInformer;
     protected final SharedIndexInformer<Event> eventInformer;
 
     /** cluster-wide (not per-app) nodeName -> latest Node snapshot, from the Nodes Informer. */
     protected final Map<String, K8sNodeInfo> _cachedNodes = new LinkedHashMap<>();
+
+    /** name -> latest ScheduledSparkApplication snapshot, from the ScheduledSparkApplications Informer. */
+    protected final Map<String, K8sScheduledSparkApplicationInfo> _cachedScheduledSparkApplications = new LinkedHashMap<>();
 
     protected final Object appListLock = new Object();
 
@@ -101,6 +108,7 @@ public class K8sSparkCluster extends SparkCluster {
         }
 
         this.sparkApplicationInformer = createSparkApplicationInformer();
+        this.scheduledSparkApplicationInformer = createScheduledSparkApplicationInformer();
         this.podInformer = createPodInformer();
         this.eventInformer = createEventInformer();
         this.nodeInformer = createNodeInformer();
@@ -145,6 +153,59 @@ public class K8sSparkCluster extends SparkCluster {
         // NB: keep the cached app around (its event logs may still be readable/useful after
         // the SparkApplication CR is deleted), just no k8s-sourced state will be refreshed for it.
         log.debug("SparkApplication {} deleted in cluster {}", sparkAppName, clusterName);
+    }
+
+    // ScheduledSparkApplications Informer: cluster-wide (not per-app) cron-scheduled templates
+    // the spark-operator uses to periodically create SparkApplication runs.
+    // -----------------------------------------------------------------------------------------------------------------
+
+    protected SharedIndexInformer<ScheduledSparkApplication> createScheduledSparkApplicationInformer() {
+        var client = k8sClient.resources(ScheduledSparkApplication.class, ScheduledSparkApplicationList.class);
+        var operation = (k8sNamespace != null) ? client.inNamespace(k8sNamespace) : client.inAnyNamespace();
+        SharedIndexInformer<ScheduledSparkApplication> informer = operation.inform(new ResourceEventHandler<ScheduledSparkApplication>() {
+            @Override
+            public void onAdd(ScheduledSparkApplication obj) {
+                onScheduledSparkApplicationAddOrUpdate(obj);
+            }
+
+            @Override
+            public void onUpdate(ScheduledSparkApplication oldObj, ScheduledSparkApplication newObj) {
+                onScheduledSparkApplicationAddOrUpdate(newObj);
+            }
+
+            @Override
+            public void onDelete(ScheduledSparkApplication obj, boolean deletedFinalStateUnknown) {
+                onScheduledSparkApplicationDelete(obj);
+            }
+        });
+        informer.start();
+        return informer;
+    }
+
+    protected void onScheduledSparkApplicationAddOrUpdate(ScheduledSparkApplication resource) {
+        var info = new K8sScheduledSparkApplicationInfo(resource);
+        synchronized (appListLock) {
+            _cachedScheduledSparkApplications.put(info.getName(), info);
+        }
+        log.debug("ScheduledSparkApplication {} added/updated in cluster {}", info.getName(), clusterName);
+    }
+
+    protected void onScheduledSparkApplicationDelete(ScheduledSparkApplication resource) {
+        if (resource.getMetadata() == null) {
+            return;
+        }
+        String name = resource.getMetadata().getName();
+        synchronized (appListLock) {
+            _cachedScheduledSparkApplications.remove(name);
+        }
+        log.debug("ScheduledSparkApplication {} deleted in cluster {}", name, clusterName);
+    }
+
+    @Override
+    public List<K8sScheduledSparkApplicationInfo> listK8sScheduledSparkApplications() {
+        synchronized (appListLock) {
+            return new ArrayList<>(_cachedScheduledSparkApplications.values());
+        }
     }
 
     // Pods Informer: enriches K8sSparkClusterApp with driver/executor pod phase, conditions,
@@ -412,6 +473,7 @@ public class K8sSparkCluster extends SparkCluster {
 
     public void close() {
         sparkApplicationInformer.close();
+        scheduledSparkApplicationInformer.close();
         podInformer.close();
         eventInformer.close();
         nodeInformer.close();

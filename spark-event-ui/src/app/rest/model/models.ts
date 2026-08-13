@@ -25,6 +25,8 @@ export * from './k8sPodFilterDTO';
 export * from './k8sPodSummaryDTO';
 export * from './k8sPodSummaryDTOAllOfConditions';
 export * from './k8sPodSummaryDTOAllOfContainerStatuses';
+export * from './k8sScheduledSparkApplicationFilterDTO';
+export * from './k8sScheduledSparkApplicationSummaryDTO';
 export * from './metricValueHolderSummary';
 export * from './metrics';
 export * from './newCallSiteLongTemplateEventSummaryDTO';

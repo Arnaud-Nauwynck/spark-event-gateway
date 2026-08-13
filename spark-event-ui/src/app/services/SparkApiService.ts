@@ -7,6 +7,7 @@ import {
   K8sNodeFilterDTO, K8sNodeSummaryDTO,
   K8sPodEventFilterDTO, K8sPodEventSummaryDTO,
   K8sPodFilterDTO, K8sPodSummaryDTO,
+  K8sScheduledSparkApplicationFilterDTO, K8sScheduledSparkApplicationSummaryDTO,
   NewCallSiteLongTemplateEventSummaryDTO,
   NewCallSiteShortTemplateEventSummaryDTO,
   NewPlanDescriptionTemplateEventSummaryDTO,
@@ -190,6 +191,18 @@ export class SparkApiService {
   searchClusterK8sNodes$(clusterName: string, filter: K8sNodeFilterDTO): Observable<K8sNodeSummaryDTO[]> {
     const reqUrl = `/api/spark-apps/cluster/${encodeURIComponent(clusterName)}/nodes/search`;
     return this.httpClient.post<K8sNodeSummaryDTO[]>(reqUrl, filter);
+  }
+
+  searchK8sScheduledSparkApplications$(filter: K8sScheduledSparkApplicationFilterDTO, clusterName?: string): Observable<K8sScheduledSparkApplicationSummaryDTO[]> {
+    const reqUrl = clusterName
+      ? `/api/spark-apps/k8s-scheduled-spark-applications/search?clusterName=${encodeURIComponent(clusterName)}`
+      : '/api/spark-apps/k8s-scheduled-spark-applications/search';
+    return this.httpClient.post<K8sScheduledSparkApplicationSummaryDTO[]>(reqUrl, filter);
+  }
+
+  searchClusterK8sScheduledSparkApplications$(clusterName: string, filter: K8sScheduledSparkApplicationFilterDTO): Observable<K8sScheduledSparkApplicationSummaryDTO[]> {
+    const reqUrl = `/api/spark-apps/cluster/${encodeURIComponent(clusterName)}/scheduled-spark-applications/search`;
+    return this.httpClient.post<K8sScheduledSparkApplicationSummaryDTO[]>(reqUrl, filter);
   }
 
   protected sparkAppRequestUrl(sparkAppKey: SparkAppKey): string {

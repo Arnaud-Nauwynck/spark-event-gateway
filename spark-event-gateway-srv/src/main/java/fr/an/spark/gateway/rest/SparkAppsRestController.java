@@ -8,12 +8,15 @@ import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeFilterMatcher;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventFilterMatcher;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodFilterMatcher;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sScheduledSparkApplicationFilterMatcher;
 import fr.an.spark.gateway.dto.clusters.K8sNodeFilterDTO;
 import fr.an.spark.gateway.dto.clusters.K8sNodeSummaryDTO;
 import fr.an.spark.gateway.dto.clusters.K8sPodEventFilterDTO;
 import fr.an.spark.gateway.dto.clusters.K8sPodEventSummaryDTO;
 import fr.an.spark.gateway.dto.clusters.K8sPodFilterDTO;
 import fr.an.spark.gateway.dto.clusters.K8sPodSummaryDTO;
+import fr.an.spark.gateway.dto.clusters.K8sScheduledSparkApplicationFilterDTO;
+import fr.an.spark.gateway.dto.clusters.K8sScheduledSparkApplicationSummaryDTO;
 import fr.an.spark.gateway.dto.clusters.SparkAppNamePatternDTO;
 import fr.an.spark.gateway.dto.clusters.SparkClusterDTO;
 import fr.an.spark.gateway.dto.clusters.SqlExecutionEventsDTO;
@@ -200,6 +203,45 @@ public class SparkAppsRestController {
         for (var node : cluster.listK8sNodes()) {
             var dto = K8sNodeFilterMatcher.toDTO(cluster.clusterName, node);
             if (K8sNodeFilterMatcher.matches(dto, filter)) {
+                res.add(dto);
+            }
+        }
+        return res;
+    }
+
+    @PostMapping(path = "/k8s-scheduled-spark-applications/search")
+    public List<K8sScheduledSparkApplicationSummaryDTO> searchK8sScheduledSparkApplications(
+            @RequestParam(name = "clusterName", required = false) String clusterName,
+            @RequestBody(required = false) K8sScheduledSparkApplicationFilterDTO filter) {
+        List<SparkCluster> clusters = (clusterName != null)
+                ? List.of(sparkAppsDiscoveryService.getCluster(clusterName))
+                : sparkAppsDiscoveryService.listClusters();
+
+        List<K8sScheduledSparkApplicationSummaryDTO> res = new ArrayList<>();
+        for (var cluster : clusters) {
+            if (filter != null && filter.clusterNames != null && !filter.clusterNames.isEmpty()
+                    && !filter.clusterNames.contains(cluster.clusterName)) {
+                continue;
+            }
+            for (var info : cluster.listK8sScheduledSparkApplications()) {
+                var dto = K8sScheduledSparkApplicationFilterMatcher.toDTO(cluster.clusterName, info);
+                if (K8sScheduledSparkApplicationFilterMatcher.matches(dto, filter)) {
+                    res.add(dto);
+                }
+            }
+        }
+        return res;
+    }
+
+    @PostMapping(path = "/cluster/{clusterName}/scheduled-spark-applications/search")
+    public List<K8sScheduledSparkApplicationSummaryDTO> searchClusterK8sScheduledSparkApplications(
+            @PathVariable("clusterName") String clusterName,
+            @RequestBody(required = false) K8sScheduledSparkApplicationFilterDTO filter) {
+        var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        List<K8sScheduledSparkApplicationSummaryDTO> res = new ArrayList<>();
+        for (var info : cluster.listK8sScheduledSparkApplications()) {
+            var dto = K8sScheduledSparkApplicationFilterMatcher.toDTO(cluster.clusterName, info);
+            if (K8sScheduledSparkApplicationFilterMatcher.matches(dto, filter)) {
                 res.add(dto);
             }
         }
