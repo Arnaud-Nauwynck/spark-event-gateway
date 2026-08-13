@@ -1,0 +1,27 @@
+<h1>Cluster {{clusterName()}}: Nodes</h1>
+
+<div class="container-fluid mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label">Node name contains</label>
+      <input type="text" class="form-control"
+             [ngModel]="nodeNameContains()" (ngModelChange)="nodeNameContains.set($event)" />
+    </div>
+    <div class="col-auto form-check">
+      <input type="checkbox" class="form-check-input" id="onlyUnhealthyToggle"
+             [ngModel]="onlyUnhealthy()" (ngModelChange)="onlyUnhealthy.set($event)" />
+      <label class="form-check-label" for="onlyUnhealthyToggle">Only unhealthy</label>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-primary" (click)="search()" [disabled]="loading()">Search</button>
+    </div>
+  </div>
+</div>
+
+@if(loading()) {
+  <p>Loading...</p>
+} @else {
+  <p>{{nodes().length}} node(s)</p>
+}
+
+<app-k8s-nodes-table [nodes]="nodes()" heightStyle="600px" />

@@ -182,6 +182,16 @@ export class SparkApiService {
     return this.httpClient.post<K8sPodSummaryDTO[]>(reqUrl, filter);
   }
 
+  searchClusterK8sPods$(clusterName: string, filter: K8sPodFilterDTO): Observable<K8sPodSummaryDTO[]> {
+    const reqUrl = `/api/spark-apps/cluster/${encodeURIComponent(clusterName)}/pods/search`;
+    return this.httpClient.post<K8sPodSummaryDTO[]>(reqUrl, filter);
+  }
+
+  searchClusterK8sNodes$(clusterName: string, filter: K8sNodeFilterDTO): Observable<K8sNodeSummaryDTO[]> {
+    const reqUrl = `/api/spark-apps/cluster/${encodeURIComponent(clusterName)}/nodes/search`;
+    return this.httpClient.post<K8sNodeSummaryDTO[]>(reqUrl, filter);
+  }
+
   protected sparkAppRequestUrl(sparkAppKey: SparkAppKey): string {
     return `/api/spark-apps/cluster/${sparkAppKey.clusterName}/spark-app/${sparkAppKey.sparkAppName}`;
   }

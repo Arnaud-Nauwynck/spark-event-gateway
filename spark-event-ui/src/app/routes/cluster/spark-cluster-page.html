@@ -4,8 +4,12 @@
   Detect App Name Patterns
 </a>
 
-<a class="btn btn-sm btn-outline-secondary mb-2" [routerLink]="['/k8s-nodes']" [queryParams]="{clusterName: clusterName}">
+<a class="btn btn-sm btn-outline-secondary mb-2" [routerLink]="['/cluster', clusterName, 'nodes']">
   View K8s Nodes
+</a>
+
+<a class="btn btn-sm btn-outline-secondary mb-2" [routerLink]="['/cluster', clusterName, 'pods']">
+  View K8s Pods
 </a>
 
 @if(sparkCluster) {

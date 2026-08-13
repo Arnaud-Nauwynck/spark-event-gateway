@@ -176,6 +176,36 @@ public class SparkAppsRestController {
         return res;
     }
 
+    @PostMapping(path = "/cluster/{clusterName}/pods/search")
+    public List<K8sPodSummaryDTO> searchClusterK8sPods(
+            @PathVariable("clusterName") String clusterName,
+            @RequestBody(required = false) K8sPodFilterDTO filter) {
+        var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        List<K8sPodSummaryDTO> res = new ArrayList<>();
+        for (var appPod : cluster.listK8sPods()) {
+            var dto = K8sPodFilterMatcher.toDTO(cluster.clusterName, appPod);
+            if (K8sPodFilterMatcher.matches(dto, filter)) {
+                res.add(dto);
+            }
+        }
+        return res;
+    }
+
+    @PostMapping(path = "/cluster/{clusterName}/nodes/search")
+    public List<K8sNodeSummaryDTO> searchClusterK8sNodes(
+            @PathVariable("clusterName") String clusterName,
+            @RequestBody(required = false) K8sNodeFilterDTO filter) {
+        var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        List<K8sNodeSummaryDTO> res = new ArrayList<>();
+        for (var node : cluster.listK8sNodes()) {
+            var dto = K8sNodeFilterMatcher.toDTO(cluster.clusterName, node);
+            if (K8sNodeFilterMatcher.matches(dto, filter)) {
+                res.add(dto);
+            }
+        }
+        return res;
+    }
+
     @PostMapping(path = "/cluster/{clusterName}/spark-app/{sparkAppName}/k8s-pod-events/search")
     public List<K8sPodEventSummaryDTO> searchK8sPodEvents(
             @PathVariable("clusterName") String clusterName,
