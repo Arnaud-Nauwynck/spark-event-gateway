@@ -1,0 +1,142 @@
+<div class="d-flex align-items-center justify-content-between">
+  <h3>K8s Event Patterns</h3>
+  <button class="btn btn-sm btn-outline-secondary" (click)="reload()" [disabled]="loading()">Refresh</button>
+</div>
+
+@if (error(); as err) {
+  <div class="alert alert-danger">{{ err }}</div>
+}
+
+<div class="card mb-3">
+  <div class="card-header">{{ isEditing ? 'Edit Pattern' : 'New Pattern' }}</div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-3">
+        <label class="form-label small">Name</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().name" (ngModelChange)="updateForm({name: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Type Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: Warning"
+               [ngModel]="form().typeRegex" (ngModelChange)="updateForm({typeRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Reason Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: OOMKilled|Evicted"
+               [ngModel]="form().reasonRegex" (ngModelChange)="updateForm({reasonRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Message Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: back-off.*pulling image"
+               [ngModel]="form().messageRegex" (ngModelChange)="updateForm({messageRegex: $event})" />
+      </div>
+    </div>
+    <div class="row g-2 mt-1">
+      <div class="col-md-3">
+        <label class="form-label small">Involved Object Kind Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: Pod"
+               [ngModel]="form().involvedObjectKindRegex" (ngModelChange)="updateForm({involvedObjectKindRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Involved Object Name Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: ^my-driver-.*"
+               [ngModel]="form().involvedObjectNameRegex" (ngModelChange)="updateForm({involvedObjectNameRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Label Key Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: spark-app-name"
+               [ngModel]="form().labelKeyRegex" (ngModelChange)="updateForm({labelKeyRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Label Value Regex</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().labelValueRegex" (ngModelChange)="updateForm({labelValueRegex: $event})" />
+      </div>
+    </div>
+    <div class="row g-2 mt-1">
+      <div class="col-md-3">
+        <label class="form-label small">User Comment</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().userComment" (ngModelChange)="updateForm({userComment: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">User Category</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: infra, scheduling"
+               [ngModel]="form().userCategory" (ngModelChange)="updateForm({userCategory: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">User Severity</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: info, warning, critical"
+               [ngModel]="form().userSeverity" (ngModelChange)="updateForm({userSeverity: $event})" />
+      </div>
+    </div>
+    <div class="row g-2 mt-1 align-items-end">
+      <div class="col-auto">
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" id="canIgnoreEventCheck"
+                 [ngModel]="form().canIgnoreEvent" (ngModelChange)="updateForm({canIgnoreEvent: $event})" />
+          <label class="form-check-label" for="canIgnoreEventCheck">Can Ignore Event</label>
+        </div>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" (click)="save()" [disabled]="saving()">{{ isEditing ? 'Update' : 'Create' }}</button>
+        @if (isEditing) {
+          <button class="btn btn-sm btn-outline-secondary ms-2" (click)="cancelEdit()">Cancel</button>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<table class="table table-sm table-hover">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Reason</th>
+      <th>Message</th>
+      <th>Obj Kind</th>
+      <th>Obj Name</th>
+      <th>Label</th>
+      <th>Category</th>
+      <th>Severity</th>
+      <th>Comment</th>
+      <th>Ignore</th>
+      <th>Updated</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (pattern of patterns(); track pattern.id) {
+      <tr>
+        <td>{{ pattern.name }}</td>
+        <td><code>{{ pattern.typeRegex }}</code></td>
+        <td><code>{{ pattern.reasonRegex }}</code></td>
+        <td><code>{{ pattern.messageRegex }}</code></td>
+        <td><code>{{ pattern.involvedObjectKindRegex }}</code></td>
+        <td><code>{{ pattern.involvedObjectNameRegex }}</code></td>
+        <td>
+          @if (pattern.labelKeyRegex || pattern.labelValueRegex) {
+            <code>{{ pattern.labelKeyRegex }}={{ pattern.labelValueRegex }}</code>
+          }
+        </td>
+        <td>{{ pattern.userCategory }}</td>
+        <td>{{ pattern.userSeverity }}</td>
+        <td>{{ pattern.userComment }}</td>
+        <td>
+          @if (pattern.canIgnoreEvent) {
+            <span class="badge text-bg-secondary">ignore</span>
+          }
+        </td>
+        <td>{{ pattern.updatedAtEpochMillis ? (pattern.updatedAtEpochMillis | date:'medium') : '-' }}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-primary" (click)="edit(pattern)">Edit</button>
+          <button class="btn btn-sm btn-outline-danger" (click)="remove(pattern.id!)">Delete</button>
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="13" class="text-muted">No event patterns yet.</td></tr>
+    }
+  </tbody>
+</table>

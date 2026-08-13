@@ -29,6 +29,7 @@ import {FlameGraphDetailPage} from './routes/flamegraph/flame-graph-detail-page'
 import {ThreadDumpClassificationsPage} from './routes/threadclassification/thread-dump-classifications-page';
 import {SqlExecutionPatternsPage} from './routes/sqlpattern/sql-execution-patterns-page';
 import {SqlExecutionPatternOccurrencesPage} from './routes/sqlpattern/sql-execution-pattern-occurrences-page';
+import {K8sEventPatternsPage} from './routes/k8seventpattern/k8s-event-patterns-page';
 
 const PATH_clusterApp = 'cluster/:clusterName/spark-app/:sparkAppName';
 
@@ -46,6 +47,7 @@ export const ROUTES: Routes = [
   { path: 'thread-dump-classifications', component: ThreadDumpClassificationsPage},
   { path: 'sql-execution-patterns', component: SqlExecutionPatternsPage},
   { path: 'sql-execution-patterns/:id/occurrences', component: SqlExecutionPatternOccurrencesPage},
+  { path: 'k8s-event-patterns', component: K8sEventPatternsPage},
   { path: 'cluster/:clusterName', component: SparkClusterPage},
   { path: 'cluster/:clusterName/nodes', component: SparkClusterNodesPage},
   { path: 'cluster/:clusterName/pods', component: SparkClusterPodsPage},

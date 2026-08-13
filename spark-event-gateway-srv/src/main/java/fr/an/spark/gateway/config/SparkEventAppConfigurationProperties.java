@@ -21,6 +21,9 @@ public class SparkEventAppConfigurationProperties {
     /** local json file where user-defined SqlExecutionPattern rules are persisted. */
     protected String sqlExecutionPatternFile = "./data/sql-execution-patterns.json";
 
+    /** local json file where user-defined K8sEventPattern rules are persisted. */
+    protected String k8sEventPatternFile = "./data/k8s-event-patterns.json";
+
     public enum SparkClusterType {
         SparkEventLogDir_Local,
         SparkEventLogDir_K8s

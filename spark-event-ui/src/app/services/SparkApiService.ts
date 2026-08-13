@@ -18,7 +18,8 @@ import {
   ThreadDumpClassificationCreateDTO, ThreadDumpClassificationRuleDTO, ThreadDumpClassificationMatchDTO,
   ThreadDumpDTO,
   SqlExecutionPatternCreateDTO, SqlExecutionPatternDTO, SqlExecutionMatchRequestDTO, SqlExecutionPatternMatchDTO,
-  SqlExecutionOccurrenceDTO
+  SqlExecutionOccurrenceDTO,
+  K8sEventPatternCreateDTO, K8sEventPatternDTO, K8sEventMatchRequestDTO, K8sEventPatternMatchDTO
 } from '../rest';
 import {SparkEvent as SparkEventDTO} from '../rest';
 
@@ -378,6 +379,26 @@ export class SparkApiService {
 
   classifyThreadDumps$(threads: ThreadDumpDTO[]): Observable<ThreadDumpClassificationMatchDTO[]> {
     return this.httpClient.post<ThreadDumpClassificationMatchDTO[]>('/api/thread-dump-classifications/classify', threads);
+  }
+
+  listK8sEventPatterns$(): Observable<K8sEventPatternDTO[]> {
+    return this.httpClient.get<K8sEventPatternDTO[]>('/api/k8s-event-patterns');
+  }
+
+  createK8sEventPattern$(req: K8sEventPatternCreateDTO): Observable<K8sEventPatternDTO> {
+    return this.httpClient.post<K8sEventPatternDTO>('/api/k8s-event-patterns', req);
+  }
+
+  updateK8sEventPattern$(id: string, req: K8sEventPatternCreateDTO): Observable<K8sEventPatternDTO> {
+    return this.httpClient.put<K8sEventPatternDTO>(`/api/k8s-event-patterns/${encodeURIComponent(id)}`, req);
+  }
+
+  deleteK8sEventPattern$(id: string): Observable<void> {
+    return this.httpClient.delete<void>(`/api/k8s-event-patterns/${encodeURIComponent(id)}`);
+  }
+
+  classifyK8sEvents$(events: K8sEventMatchRequestDTO[]): Observable<K8sEventPatternMatchDTO[]> {
+    return this.httpClient.post<K8sEventPatternMatchDTO[]>('/api/k8s-event-patterns/classify', events);
   }
 
   listSqlExecutionPatterns$(): Observable<SqlExecutionPatternDTO[]> {
