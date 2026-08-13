@@ -18,6 +18,9 @@ public class SparkEventAppConfigurationProperties {
     /** local json file where user-defined ThreadDump classification rules are persisted. */
     protected String threadDumpClassificationFile = "./data/thread-dump-classifications.json";
 
+    /** local json file where user-defined SqlExecutionPattern rules are persisted. */
+    protected String sqlExecutionPatternFile = "./data/sql-execution-patterns.json";
+
     public enum SparkClusterType {
         SparkEventLogDir_Local,
         SparkEventLogDir_K8s

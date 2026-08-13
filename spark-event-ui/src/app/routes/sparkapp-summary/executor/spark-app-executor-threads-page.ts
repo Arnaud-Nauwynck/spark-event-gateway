@@ -3,7 +3,7 @@ import {ActivatedRoute} from '@angular/router';
 
 import {SparkApiService} from '../../../services/SparkApiService';
 import {SparkAppKey} from '../../../model/SparkAppKey';
-import {ThreadDumpDTO} from '../../../rest';
+import {ThreadDumpClassificationRuleDTO, ThreadDumpDTO} from '../../../rest';
 import {AppBreadcrumbComponent} from '../../../shared/app-breadcrumb.component';
 import {ThreadDumpComponent} from '../../../features/sparkapp-summary/executor/thread-dump.component';
 
@@ -25,6 +25,7 @@ export class SparkAppExecutorThreadsPage {
   protected readonly executorId = signal<string | undefined>(undefined);
 
   protected readonly threads = signal<ThreadDumpDTO[]>([]);
+  protected readonly classifications = signal<Map<number, ThreadDumpClassificationRuleDTO | undefined>>(new Map());
   protected readonly loading = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
 
@@ -34,6 +35,7 @@ export class SparkAppExecutorThreadsPage {
       this.sparkAppKey.set(key);
       this.executorId.set(params['executorId']);
       this.threads.set([]);
+      this.classifications.set(new Map());
       this.error.set(undefined);
       if (key.isValid && params['executorId']) {
         this.load();
@@ -55,13 +57,32 @@ export class SparkAppExecutorThreadsPage {
     this.error.set(undefined);
     this.sparkApi.executorThreadsDump$(key, executorId).subscribe({
       next: res => {
-        this.threads.set(res.threads ?? []);
+        const threads = res.threads ?? [];
+        this.threads.set(threads);
         this.loading.set(false);
+        this.loadClassifications(threads);
       },
       error: err => {
         this.error.set(err?.message ?? 'Failed to load thread dump');
         this.loading.set(false);
       },
+    });
+  }
+
+  private loadClassifications(threads: ThreadDumpDTO[]) {
+    if (threads.length === 0) {
+      this.classifications.set(new Map());
+      return;
+    }
+    this.sparkApi.classifyThreadDumps$(threads).subscribe({
+      next: matches => {
+        const map = new Map<number, ThreadDumpClassificationRuleDTO | undefined>();
+        for (const m of matches) {
+          if (m.threadId !== undefined) map.set(m.threadId, m.matchedRule);
+        }
+        this.classifications.set(map);
+      },
+      error: () => this.classifications.set(new Map()),
     });
   }
 

@@ -1,0 +1,171 @@
+<div class="d-flex align-items-center justify-content-between">
+  <h3>SQL Execution Patterns</h3>
+  <button class="btn btn-sm btn-outline-secondary" (click)="reload()" [disabled]="loading()">Refresh</button>
+</div>
+
+@if (error(); as err) {
+  <div class="alert alert-danger">{{ err }}</div>
+}
+
+<div class="card mb-3">
+  <div class="card-header">{{ isEditing ? 'Edit Pattern' : 'New Pattern' }}</div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-3">
+        <label class="form-label small">Name</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().name" (ngModelChange)="updateForm({name: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Spark App Name Pattern</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: ^etl-daily-.*"
+               [ngModel]="form().sparkAppNamePattern" (ngModelChange)="updateForm({sparkAppNamePattern: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">CallSite Short Regex</label>
+        <input type="text" class="form-control form-control-sm" placeholder="ex: ^count at MyJob.scala"
+               [ngModel]="form().callSiteShortRegex" (ngModelChange)="updateForm({callSiteShortRegex: $event})" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">CallSite Long Regex</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().callSiteLongRegex" (ngModelChange)="updateForm({callSiteLongRegex: $event})" />
+      </div>
+    </div>
+
+    <div class="row g-2 mt-1">
+      <div class="col-12">
+        <label class="form-label small">Comment</label>
+        <input type="text" class="form-control form-control-sm"
+               [ngModel]="form().comment" (ngModelChange)="updateForm({comment: $event})" />
+      </div>
+    </div>
+
+    <hr />
+    <div class="small text-muted mb-2">Estimated reference values</div>
+
+    <div class="row g-2">
+      <div class="col-auto">
+        <label class="form-label small">Index in App</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedIndexInSparkApp" (ngModelChange)="updateForm({estimatedIndexInSparkApp: $event})" />
+      </div>
+      <div class="col-auto d-flex flex-column">
+        <label class="form-label small">Repeated</label>
+        <div class="form-check form-switch mt-1">
+          <input type="checkbox" class="form-check-input" id="isRepeatedCheck"
+                 [ngModel]="form().estimatedIsRepeated" (ngModelChange)="updateForm({estimatedIsRepeated: $event})" />
+        </div>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Count / Day</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedCountPerDay" (ngModelChange)="updateForm({estimatedCountPerDay: $event})" />
+      </div>
+    </div>
+
+    <div class="row g-2 mt-1">
+      <div class="col-auto">
+        <label class="form-label small">Min Duration (ms)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedMinDurationMillis" (ngModelChange)="updateForm({estimatedMinDurationMillis: $event})" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Max Duration (ms)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedMaxDurationMillis" (ngModelChange)="updateForm({estimatedMaxDurationMillis: $event})" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Avg Duration (ms)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedAvgDurationMillis" (ngModelChange)="updateForm({estimatedAvgDurationMillis: $event})" />
+      </div>
+    </div>
+
+    <div class="row g-2 mt-1">
+      <div class="col-auto">
+        <label class="form-label small">Min Shuffle Read (B)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedMinShuffleReadBytes" (ngModelChange)="updateForm({estimatedMinShuffleReadBytes: $event})" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Max Shuffle Read (B)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedMaxShuffleReadBytes" (ngModelChange)="updateForm({estimatedMaxShuffleReadBytes: $event})" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Avg Shuffle Read (B)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedAvgShuffleReadBytes" (ngModelChange)="updateForm({estimatedAvgShuffleReadBytes: $event})" />
+      </div>
+    </div>
+
+    <div class="row g-2 mt-1">
+      <div class="col-auto">
+        <label class="form-label small">Min Shuffle Write (B)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedMinShuffleWriteBytes" (ngModelChange)="updateForm({estimatedMinShuffleWriteBytes: $event})" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Max Shuffle Write (B)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedMaxShuffleWriteBytes" (ngModelChange)="updateForm({estimatedMaxShuffleWriteBytes: $event})" />
+      </div>
+      <div class="col-auto">
+        <label class="form-label small">Avg Shuffle Write (B)</label>
+        <input type="number" class="form-control form-control-sm"
+               [ngModel]="form().estimatedAvgShuffleWriteBytes" (ngModelChange)="updateForm({estimatedAvgShuffleWriteBytes: $event})" />
+      </div>
+    </div>
+
+    <div class="mt-2">
+      <button class="btn btn-sm btn-primary" (click)="save()" [disabled]="saving()">{{ isEditing ? 'Update' : 'Create' }}</button>
+      @if (isEditing) {
+        <button class="btn btn-sm btn-outline-secondary ms-2" (click)="cancelEdit()">Cancel</button>
+      }
+    </div>
+  </div>
+</div>
+
+<table class="table table-sm table-hover">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>App Name Pattern</th>
+      <th>Short Regex</th>
+      <th>Long Regex</th>
+      <th>Idx</th>
+      <th>Repeated</th>
+      <th>Count/Day</th>
+      <th>Duration (min/avg/max ms)</th>
+      <th>Updated</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (p of patterns(); track p.id) {
+      <tr>
+        <td>{{ p.name }}</td>
+        <td><code>{{ p.sparkAppNamePattern }}</code></td>
+        <td><code>{{ p.callSiteShortRegex }}</code></td>
+        <td><code>{{ p.callSiteLongRegex }}</code></td>
+        <td>{{ p.estimatedIndexInSparkApp }}</td>
+        <td>
+          @if (p.estimatedIsRepeated) {
+            <span class="badge text-bg-info">repeated</span>
+          }
+        </td>
+        <td>{{ p.estimatedCountPerDay }}</td>
+        <td>{{ p.estimatedMinDurationMillis ?? '-' }} / {{ p.estimatedAvgDurationMillis ?? '-' }} / {{ p.estimatedMaxDurationMillis ?? '-' }}</td>
+        <td>{{ p.updatedAtEpochMillis ? (p.updatedAtEpochMillis | date:'medium') : '-' }}</td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/sql-execution-patterns', p.id, 'occurrences']">Occurrences</a>
+          <button class="btn btn-sm btn-outline-primary" (click)="edit(p)">Edit</button>
+          <button class="btn btn-sm btn-outline-danger" (click)="remove(p.id!)">Delete</button>
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="10" class="text-muted">No SQL execution patterns yet.</td></tr>
+    }
+  </tbody>
+</table>

@@ -31,10 +31,10 @@
   </div>
 
   <h5>Executors</h5>
-  <app-flame-graph-chart [root]="d.executorsRoot" />
+  <app-flame-graph-chart [root]="d.executorsRoot" [rules]="classificationRules()" />
 
   <h5 class="mt-4">Driver</h5>
-  <app-flame-graph-chart [root]="d.driverRoot" />
+  <app-flame-graph-chart [root]="d.driverRoot" [rules]="classificationRules()" />
 } @else {
   <p>Not found.</p>
 }

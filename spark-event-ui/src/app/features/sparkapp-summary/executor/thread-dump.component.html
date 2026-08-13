@@ -8,6 +8,11 @@
       <option [value]="state">{{ state }}</option>
     }
   </select>
+  <div class="form-check form-switch">
+    <input type="checkbox" class="form-check-input" id="hideIdleCheck"
+           [checked]="hideIdle()" (change)="setHideIdle($any($event.target).checked)" />
+    <label class="form-check-label" for="hideIdleCheck">Hide idle ({{ idleCount() }})</label>
+  </div>
   <span class="text-muted small">{{ filteredThreads().length }} / {{ threads().length }} threads</span>
 </div>
 
@@ -25,10 +30,21 @@
           @if (t.blockedByLock) {
             <span class="text-danger small ms-2">blocked by {{ t.blockedByLock }} (thread {{ t.blockedByThreadId }})</span>
           }
+          @if (classificationOf(t); as rule) {
+            @if (rule.idle) {
+              <span class="badge text-bg-secondary ms-2">idle</span>
+            }
+            <span class="badge text-bg-info ms-1">{{ rule.name }}</span>
+          }
         </button>
       </h2>
       <div [id]="'thread-' + t.threadId" class="accordion-collapse collapse">
         <div class="accordion-body">
+          @if (classificationOf(t); as rule) {
+            @if (rule.comment) {
+              <div class="mb-2 small fst-italic">{{ rule.comment }}</div>
+            }
+          }
           @if (t.holdingLocks && t.holdingLocks.length > 0) {
             <div class="mb-2 small">Holding locks: {{ t.holdingLocks.join(', ') }}</div>
           }

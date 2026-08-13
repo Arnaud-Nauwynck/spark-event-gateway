@@ -1,4 +1,4 @@
-import {Component, Input} from '@angular/core';
+import {Component, inject, Input, OnChanges, SimpleChanges} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 
@@ -10,6 +10,8 @@ import {SparkAppKey} from '../../../model/SparkAppKey';
 import SparkSQLExecutionEventSummary from '../../../model/summary/SparkEventSummary';
 import {SparkEventSummaryFilter} from '../../../model/summary/SparkEventSummaryFilter';
 import {SparkSqlExecKey} from '../../../model/SparkSqlExecKey';
+import {SparkApiService} from '../../../services/SparkApiService';
+import {SqlExecutionMatchRequestDTO, SqlExecutionPatternDTO} from '../../../rest';
 
 
 @Component({
@@ -22,7 +24,9 @@ import {SparkSqlExecKey} from '../../../model/SparkSqlExecKey';
   templateUrl: './spark-sql-summary-table.component.html',
   standalone: true
 })
-export class SparkSqlSummaryTableComponent {
+export class SparkSqlSummaryTableComponent implements OnChanges {
+
+  private readonly sparkApi = inject(SparkApiService);
 
   @Input()
   showBreadCrumb = false;
@@ -65,6 +69,9 @@ export class SparkSqlSummaryTableComponent {
   }
 
   leftWidth: number = 900;
+
+  /** execId -> matched SqlExecutionPattern (if any), resolved via SparkApiService.classifySqlExecutions$. */
+  matchedPatterns: Map<number, SqlExecutionPatternDTO | undefined> = new Map();
 
 
   constructor() {
@@ -110,6 +117,15 @@ export class SparkSqlSummaryTableComponent {
           width: 50,
         },
 
+        { headerName: 'Pattern',
+          valueGetter: p=> p.data ? this.matchedPatterns.get(p.data.execId)?.name : undefined,
+          width: 120,
+        },
+        { headerName: 'Pattern Comment',
+          valueGetter: p=> p.data ? this.matchedPatterns.get(p.data.execId)?.comment : undefined,
+          width: 180,
+        },
+
     // readonly lastSQLAdaptiveExecutionUpdateEvent?: unknown;
     // readonly plan: SparkPlanInfoSummary;
 
@@ -118,6 +134,39 @@ export class SparkSqlSummaryTableComponent {
 
   // --------------------------------------------------------------------------
 
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['items']) {
+      this.matchedPatterns = new Map();
+      this.classifyItems();
+    }
+  }
+
+  private classifyItems() {
+    if (this.items.length === 0) {
+      return;
+    }
+    const sparkAppName = this.sparkAppKey?.sparkAppName;
+    const reqs: SqlExecutionMatchRequestDTO[] = this.items.map(item => ({
+      execId: item.execId,
+      sparkAppName,
+      callSiteShortMessage: item.callSite.shortMessage,
+      callSiteLongMessage: item.callSite.longMessage,
+    }));
+    this.sparkApi.classifySqlExecutions$(reqs).subscribe({
+      next: matches => {
+        const map = new Map<number, SqlExecutionPatternDTO | undefined>();
+        for (const m of matches) {
+          if (m.execId !== undefined) map.set(m.execId, m.matchedPattern);
+        }
+        this.matchedPatterns = map;
+        this.gridApi?.refreshCells({force: true});
+      },
+      error: () => {
+        // silent: pattern matching is best-effort annotation, not critical to the table
+      },
+    });
+  }
+
   onGridReady(event: GridReadyEvent<SparkSQLExecutionEventSummary>) {
     this.gridApi = event.api;
     try {
@@ -125,6 +174,7 @@ export class SparkSqlSummaryTableComponent {
     } catch (e) {
       // silent
     }
+    this.classifyItems();
   }
 
   doesExternalFilterPass(node: IRowNode<SparkSQLExecutionEventSummary>): boolean {

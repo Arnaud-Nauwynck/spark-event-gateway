@@ -5,6 +5,11 @@
     <button class="btn btn-sm btn-outline-secondary" (click)="resetFocus()" [disabled]="focusPath().length === 0">Reset</button>
     <button class="btn btn-sm btn-outline-secondary" (click)="zoomOut()" [disabled]="focusPath().length === 0">Zoom Out</button>
     <span class="text-muted small">{{ focusedNode()?.name }}</span>
+    @if (rules().length > 0) {
+      <span class="d-flex align-items-center gap-1 small text-muted ms-2">
+        <span class="flame-legend-swatch"></span> idle (matched pattern)
+      </span>
+    }
   </div>
 
   <div class="flame-graph-container">

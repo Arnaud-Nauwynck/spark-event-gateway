@@ -25,6 +25,58 @@
       </span>
     </div>
 
+    @if (matchedPattern; as pattern) {
+      <div class="row">
+        <label class="col-md-2">Pattern</label>
+        <span class="col-md-10">
+          <span class="badge text-bg-info">{{pattern.name}}</span>
+          @if (pattern.comment) {
+            <span class="ms-2 fst-italic">{{pattern.comment}}</span>
+          }
+        </span>
+      </div>
+      @if (pattern.estimatedIndexInSparkApp !== undefined || pattern.estimatedIsRepeated || pattern.estimatedCountPerDay !== undefined) {
+        <div class="row">
+          <label class="col-md-2">Expected</label>
+          <span class="col-md-10 small text-muted">
+            @if (pattern.estimatedIndexInSparkApp !== undefined) { index: {{pattern.estimatedIndexInSparkApp}} }
+            @if (pattern.estimatedIsRepeated) { &middot; repeated }
+            @if (pattern.estimatedCountPerDay !== undefined) { &middot; ~{{pattern.estimatedCountPerDay}}/day }
+          </span>
+        </div>
+      }
+      @if (pattern.estimatedMinDurationMillis !== undefined || pattern.estimatedMaxDurationMillis !== undefined || pattern.estimatedAvgDurationMillis !== undefined) {
+        <div class="row">
+          <label class="col-md-2">Expected Duration</label>
+          <span class="col-md-10 small text-muted">
+            min: {{pattern.estimatedMinDurationMillis ?? '-'}}ms &middot;
+            avg: {{pattern.estimatedAvgDurationMillis ?? '-'}}ms &middot;
+            max: {{pattern.estimatedMaxDurationMillis ?? '-'}}ms
+          </span>
+        </div>
+      }
+      @if (pattern.estimatedMinShuffleReadBytes !== undefined || pattern.estimatedMaxShuffleReadBytes !== undefined || pattern.estimatedAvgShuffleReadBytes !== undefined) {
+        <div class="row">
+          <label class="col-md-2">Expected Shuffle Read</label>
+          <span class="col-md-10 small text-muted">
+            min: {{pattern.estimatedMinShuffleReadBytes ?? '-'}}B &middot;
+            avg: {{pattern.estimatedAvgShuffleReadBytes ?? '-'}}B &middot;
+            max: {{pattern.estimatedMaxShuffleReadBytes ?? '-'}}B
+          </span>
+        </div>
+      }
+      @if (pattern.estimatedMinShuffleWriteBytes !== undefined || pattern.estimatedMaxShuffleWriteBytes !== undefined || pattern.estimatedAvgShuffleWriteBytes !== undefined) {
+        <div class="row">
+          <label class="col-md-2">Expected Shuffle Write</label>
+          <span class="col-md-10 small text-muted">
+            min: {{pattern.estimatedMinShuffleWriteBytes ?? '-'}}B &middot;
+            avg: {{pattern.estimatedAvgShuffleWriteBytes ?? '-'}}B &middot;
+            max: {{pattern.estimatedMaxShuffleWriteBytes ?? '-'}}B
+          </span>
+        </div>
+      }
+    }
+
     <div class="row">
       <label class="col-md-3">CallSite</label>
       <span class="col-md-9">{{model.callSite.shortMessage}}</span>

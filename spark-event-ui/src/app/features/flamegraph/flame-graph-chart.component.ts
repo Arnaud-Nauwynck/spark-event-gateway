@@ -1,6 +1,6 @@
 import {ChangeDetectionStrategy, Component, computed, input, output, signal} from '@angular/core';
 
-import {FlameGraphNodeDTO} from '../../rest';
+import {FlameGraphNodeDTO, ThreadDumpClassificationRuleDTO} from '../../rest';
 
 interface FlameGraphCell {
   name: string;
@@ -8,7 +8,10 @@ interface FlameGraphCell {
   depth: number;
   x0: number;
   x1: number;
+  /** path (child names), relative to the currently focused/zoomed-into node - used to zoom in on click. */
   path: string[];
+  /** path (child names), from the whole tree's true root - used to match classification rules. */
+  absolutePath: string[];
 }
 
 const ROW_HEIGHT = 22;
@@ -22,6 +25,9 @@ const ROW_HEIGHT = 22;
 export class FlameGraphChartComponent {
 
   root = input<FlameGraphNodeDTO | undefined>(undefined);
+
+  /** classification rules (matched by stackTraceRegex against each node's root-to-leaf frame path) used to grey out/annotate idle frames. */
+  rules = input<ThreadDumpClassificationRuleDTO[]>([]);
 
   cellClick = output<FlameGraphCell>();
 
@@ -41,8 +47,22 @@ export class FlameGraphChartComponent {
     if (!focused) return [];
     const total = focused.count || 1;
     const result: FlameGraphCell[] = [];
-    layout(focused, 0, 0, 1, [], result, total);
+    layout(focused, 0, 0, 1, [], this.focusPath(), result, total);
     return result;
+  });
+
+  /** compiled {rule, RegExp} pairs, recomputed only when rules() changes; rules with an invalid/empty stackTraceRegex are skipped. */
+  private readonly compiledRules = computed(() => {
+    const compiled: { rule: ThreadDumpClassificationRuleDTO; regex: RegExp }[] = [];
+    for (const rule of this.rules()) {
+      if (!rule.stackTraceRegex) continue;
+      try {
+        compiled.push({rule, regex: new RegExp(rule.stackTraceRegex)});
+      } catch {
+        // invalid regex: skip, never matches
+      }
+    }
+    return compiled;
   });
 
   protected readonly maxDepth = computed(() => {
@@ -65,7 +85,20 @@ export class FlameGraphChartComponent {
     return Math.max(0.05, (cell.x1 - cell.x0) * 100);
   }
 
+  protected matchedRuleOf(cell: FlameGraphCell): ThreadDumpClassificationRuleDTO | undefined {
+    const compiled = this.compiledRules();
+    if (compiled.length === 0) return undefined;
+    const stackText = cell.absolutePath.join('\n');
+    for (const {rule, regex} of compiled) {
+      if (regex.test(stackText)) return rule;
+    }
+    return undefined;
+  }
+
   protected cellFill(cell: FlameGraphCell): string {
+    if (this.matchedRuleOf(cell)?.idle) {
+      return '#c8c8c8'; // grey out idle frames, regardless of name hash color
+    }
     // deterministic warm hue from name hash, flame-graph style
     let hash = 0;
     for (let i = 0; i < cell.name.length; i++) {
@@ -93,14 +126,20 @@ export class FlameGraphChartComponent {
     const focused = this.focusedNode();
     const total = focused?.count || 1;
     const pct = ((cell.count / total) * 100).toFixed(1);
-    return `${cell.name}\ncount: ${cell.count} (${pct}%)`;
+    const lines = [`${cell.name}`, `count: ${cell.count} (${pct}%)`];
+    const rule = this.matchedRuleOf(cell);
+    if (rule) {
+      lines.push(`pattern: ${rule.name}${rule.idle ? ' (idle)' : ''}`);
+      if (rule.comment) lines.push(rule.comment);
+    }
+    return lines.join('\n');
   }
 
 }
 
 function layout(node: FlameGraphNodeDTO, depth: number, x0: number, x1: number,
-                 path: string[], out: FlameGraphCell[], total: number) {
-  out.push({name: node.name ?? '', count: node.count ?? 0, depth, x0, x1, path});
+                 path: string[], absolutePath: string[], out: FlameGraphCell[], total: number) {
+  out.push({name: node.name ?? '', count: node.count ?? 0, depth, x0, x1, path, absolutePath});
   const children = node.children ? Object.entries(node.children) : [];
   if (children.length === 0) {
     return;
@@ -110,7 +149,7 @@ function layout(node: FlameGraphNodeDTO, depth: number, x0: number, x1: number,
   for (const [childName, child] of children) {
     const childCount = child.count ?? 0;
     const childSpan = total > 0 ? (childCount / total) * span : 0;
-    layout(child, depth + 1, cursor, cursor + childSpan, [...path, childName], out, total);
+    layout(child, depth + 1, cursor, cursor + childSpan, [...path, childName], [...absolutePath, childName], out, total);
     cursor += childSpan;
   }
 }

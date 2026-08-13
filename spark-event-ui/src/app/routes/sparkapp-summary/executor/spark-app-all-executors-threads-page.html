@@ -18,7 +18,7 @@
           <span class="text-muted small ms-2">{{ dump.threads?.length ?? 0 }} threads</span>
         </div>
         <div class="card-body">
-          <app-thread-dump [threads]="dump.threads ?? []" />
+          <app-thread-dump [threads]="dump.threads ?? []" [classifications]="classificationsFor(dump.executorId)" />
         </div>
       </div>
     } @empty {

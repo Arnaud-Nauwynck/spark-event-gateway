@@ -11,7 +11,7 @@
   } @else if (loading()) {
     <p>Loading...</p>
   } @else {
-    <app-thread-dump [threads]="threads()" />
+    <app-thread-dump [threads]="threads()" [classifications]="classifications()" />
   }
 } @else {
   <p>Invalid Spark App key</p>

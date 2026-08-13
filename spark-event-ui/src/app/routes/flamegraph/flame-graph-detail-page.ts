@@ -5,7 +5,7 @@ import {interval} from 'rxjs';
 import {switchMap} from 'rxjs/operators';
 
 import {SparkApiService} from '../../services/SparkApiService';
-import {FlameGraphDetailDTO} from '../../rest';
+import {FlameGraphDetailDTO, ThreadDumpClassificationRuleDTO} from '../../rest';
 import {FlameGraphChartComponent} from '../../features/flamegraph/flame-graph-chart.component';
 
 const AUTO_REFRESH_MILLIS = 5000;
@@ -26,6 +26,8 @@ export class FlameGraphDetailPage {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
 
+  protected readonly classificationRules = signal<ThreadDumpClassificationRuleDTO[]>([]);
+
   constructor(activatedRoute: ActivatedRoute) {
     activatedRoute.params.subscribe(params => {
       this.name.set(params['name']);
@@ -34,6 +36,11 @@ export class FlameGraphDetailPage {
       if (params['name']) {
         this.load();
       }
+    });
+
+    this.sparkApi.listThreadDumpClassifications$().subscribe({
+      next: rules => this.classificationRules.set(rules),
+      error: () => this.classificationRules.set([]),
     });
 
     interval(AUTO_REFRESH_MILLIS).pipe(

@@ -23,3 +23,12 @@
   pointer-events: none;
   clip-path: inset(0);
 }
+
+.flame-legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: #c8c8c8;
+  border: 1px solid #999;
+  border-radius: 2px;
+}

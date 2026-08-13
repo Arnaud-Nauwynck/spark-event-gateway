@@ -16,7 +16,9 @@ import {
   ExecutorThreadsDumpDTO,
   FlameGraphCreateDTO, FlameGraphDetailDTO, FlameGraphSummaryDTO,
   ThreadDumpClassificationCreateDTO, ThreadDumpClassificationRuleDTO, ThreadDumpClassificationMatchDTO,
-  ThreadDumpDTO
+  ThreadDumpDTO,
+  SqlExecutionPatternCreateDTO, SqlExecutionPatternDTO, SqlExecutionMatchRequestDTO, SqlExecutionPatternMatchDTO,
+  SqlExecutionOccurrenceDTO
 } from '../rest';
 import {SparkEvent as SparkEventDTO} from '../rest';
 
@@ -376,6 +378,34 @@ export class SparkApiService {
 
   classifyThreadDumps$(threads: ThreadDumpDTO[]): Observable<ThreadDumpClassificationMatchDTO[]> {
     return this.httpClient.post<ThreadDumpClassificationMatchDTO[]>('/api/thread-dump-classifications/classify', threads);
+  }
+
+  listSqlExecutionPatterns$(): Observable<SqlExecutionPatternDTO[]> {
+    return this.httpClient.get<SqlExecutionPatternDTO[]>('/api/sql-execution-patterns');
+  }
+
+  createSqlExecutionPattern$(req: SqlExecutionPatternCreateDTO): Observable<SqlExecutionPatternDTO> {
+    return this.httpClient.post<SqlExecutionPatternDTO>('/api/sql-execution-patterns', req);
+  }
+
+  updateSqlExecutionPattern$(id: string, req: SqlExecutionPatternCreateDTO): Observable<SqlExecutionPatternDTO> {
+    return this.httpClient.put<SqlExecutionPatternDTO>(`/api/sql-execution-patterns/${encodeURIComponent(id)}`, req);
+  }
+
+  deleteSqlExecutionPattern$(id: string): Observable<void> {
+    return this.httpClient.delete<void>(`/api/sql-execution-patterns/${encodeURIComponent(id)}`);
+  }
+
+  classifySqlExecutions$(reqs: SqlExecutionMatchRequestDTO[]): Observable<SqlExecutionPatternMatchDTO[]> {
+    return this.httpClient.post<SqlExecutionPatternMatchDTO[]>('/api/sql-execution-patterns/classify', reqs);
+  }
+
+  searchSqlExecutionPatternOccurrences$(id: string, fromDay: string, toDay: string, clusterName?: string): Observable<SqlExecutionOccurrenceDTO[]> {
+    let reqUrl = `/api/sql-execution-patterns/${encodeURIComponent(id)}/occurrences?fromDay=${fromDay}&toDay=${toDay}`;
+    if (clusterName) {
+      reqUrl += `&clusterName=${encodeURIComponent(clusterName)}`;
+    }
+    return this.httpClient.get<SqlExecutionOccurrenceDTO[]>(reqUrl);
   }
 
   performSparkPlanNodeDuplicatesAnalysis$(sqlExecKey: SparkSqlExecKey): Observable<NodeDuplicatesWithinSqlExecAnalysisDTO> {
