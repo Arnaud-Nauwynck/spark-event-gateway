@@ -22,9 +22,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Stateful registry of named {@link FlameGraphTracker}s. Each tracker periodically polls all
- * executors' (+ driver's) live thread dumps for one Spark app, and merges the sampled stack
- * traces into a flame graph tree. Trackers are persisted as one json file per name under
- * {@code app.flameGraphOutputDir}, and reloaded (as STOPPED) on startup.
+ * executors' and the driver's live thread dumps for one Spark app, and merges the sampled stack
+ * traces into two flame graph trees (executors merged together, driver kept separate). Trackers
+ * are persisted as one json file per name under {@code app.flameGraphOutputDir}, and reloaded
+ * (as STOPPED) on startup.
  */
 @Service
 @Slf4j
@@ -62,7 +63,8 @@ public class FlameGraphTrackerService {
             }
             var s = detail.summary;
             var tracker = new FlameGraphTracker(s.name, s.clusterName, s.sparkAppName, s.pollIntervalMillis,
-                    s.createdAtEpochMillis, detail.root, s.sampleCount, s.lastPolledAtEpochMillis, s.lastErrorMessage);
+                    s.createdAtEpochMillis, detail.executorsRoot, detail.driverRoot,
+                    s.sampleCount, s.lastPolledAtEpochMillis, s.lastErrorMessage);
             tracker.setStatus(FlameGraphStatus.STOPPED); // never auto-resume polling on startup
             trackers.put(name, tracker);
         }

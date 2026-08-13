@@ -23,13 +23,18 @@
     <span>Status: {{ d.summary?.status }}</span>
     <span>Poll interval: {{ d.summary?.pollIntervalMillis }}ms</span>
     <span>Samples: {{ d.summary?.sampleCount }}</span>
-    <span>Total count: {{ d.summary?.totalCount }}</span>
+    <span>Executors count: {{ d.summary?.executorsTotalCount }}</span>
+    <span>Driver count: {{ d.summary?.driverTotalCount }}</span>
     @if (d.summary?.lastErrorMessage; as errMsg) {
       <span class="text-danger">Last error: {{ errMsg }}</span>
     }
   </div>
 
-  <app-flame-graph-chart [root]="d.root" />
+  <h5>Executors</h5>
+  <app-flame-graph-chart [root]="d.executorsRoot" />
+
+  <h5 class="mt-4">Driver</h5>
+  <app-flame-graph-chart [root]="d.driverRoot" />
 } @else {
   <p>Not found.</p>
 }

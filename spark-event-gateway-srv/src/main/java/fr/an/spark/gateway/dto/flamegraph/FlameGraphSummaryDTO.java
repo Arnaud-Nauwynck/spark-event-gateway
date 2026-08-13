@@ -18,7 +18,9 @@ public class FlameGraphSummaryDTO {
 
     public long sampleCount;
 
-    public long totalCount;
+    public long executorsTotalCount;
+
+    public long driverTotalCount;
 
     public long createdAtEpochMillis;
 

@@ -19,18 +19,22 @@ import java.util.List;
 import java.util.concurrent.ScheduledFuture;
 
 /**
- * Periodically polls all executors' (+ driver's) live thread dumps for one Spark app, and merges
- * each sampled stack trace into a single, in-memory flame graph tree ({@link #root}: root node's
- * children are outermost stack frames, and so on down to each thread's leaf frame - the same
- * folding convention as a typical flame graph / collapsed stack).
+ * Periodically polls all executors' and the driver's live thread dumps for one Spark app, and
+ * merges each sampled stack trace into one of two in-memory flame graph trees - {@link #executorsRoot}
+ * (all non-driver executors, merged together) and {@link #driverRoot} (the driver, kept separate since
+ * it runs different code and is a single instance) - each following the usual flame graph / collapsed
+ * stack folding convention: a root node's children are outermost stack frames, and so on down to each
+ * thread's leaf frame.
  * </p>
  * Owned and driven by {@link FlameGraphTrackerService}, which schedules {@link #poll} at
- * {@link #pollIntervalMillis} while status is RUNNING, and persists {@link #root} to a JSON file
+ * {@link #pollIntervalMillis} while status is RUNNING, and persists both trees to a JSON file
  * after every poll.
  */
 @Slf4j
 @Getter
 public class FlameGraphTracker {
+
+    private static final String DRIVER_EXECUTOR_ID = "driver";
 
     public final String name;
     public final String clusterName;
@@ -43,34 +47,41 @@ public class FlameGraphTracker {
     private volatile long lastPolledAtEpochMillis;
     private volatile String lastErrorMessage;
 
-    public final FlameGraphNodeDTO root;
+    public final FlameGraphNodeDTO executorsRoot;
+    public final FlameGraphNodeDTO driverRoot;
 
     /** owned by {@code FlameGraphTrackerService}: the currently scheduled poll task, if RUNNING. */
     volatile ScheduledFuture<?> scheduledFuture;
 
     public FlameGraphTracker(String name, String clusterName, String sparkAppName, long pollIntervalMillis) {
-        this(name, clusterName, sparkAppName, pollIntervalMillis, System.currentTimeMillis(), new FlameGraphNodeDTO("root", 0, new LinkedHashMap<>()), 0, 0, null);
+        this(name, clusterName, sparkAppName, pollIntervalMillis, System.currentTimeMillis(),
+                newRootNode(), newRootNode(), 0, 0, null);
     }
 
     public FlameGraphTracker(String name, String clusterName, String sparkAppName, long pollIntervalMillis,
-                              long createdAtEpochMillis, FlameGraphNodeDTO root, long sampleCount,
-                              long lastPolledAtEpochMillis, String lastErrorMessage) {
+                              long createdAtEpochMillis, FlameGraphNodeDTO executorsRoot, FlameGraphNodeDTO driverRoot,
+                              long sampleCount, long lastPolledAtEpochMillis, String lastErrorMessage) {
         this.name = name;
         this.clusterName = clusterName;
         this.sparkAppName = sparkAppName;
         this.pollIntervalMillis = pollIntervalMillis;
         this.createdAtEpochMillis = createdAtEpochMillis;
-        this.root = (root != null) ? root : new FlameGraphNodeDTO("root", 0, new LinkedHashMap<>());
+        this.executorsRoot = (executorsRoot != null) ? executorsRoot : newRootNode();
+        this.driverRoot = (driverRoot != null) ? driverRoot : newRootNode();
         this.sampleCount = sampleCount;
         this.lastPolledAtEpochMillis = lastPolledAtEpochMillis;
         this.lastErrorMessage = lastErrorMessage;
+    }
+
+    private static FlameGraphNodeDTO newRootNode() {
+        return new FlameGraphNodeDTO("root", 0, new LinkedHashMap<>());
     }
 
     void setStatus(FlameGraphStatus status) {
         this.status = status;
     }
 
-    /** Queries live thread dumps for this tracker's app and merges them into {@link #root}. Called by the scheduler. */
+    /** Queries live thread dumps for this tracker's app and merges them into {@link #executorsRoot}/{@link #driverRoot}. Called by the scheduler. */
     public synchronized void poll(SparkClustersService clustersService) {
         try {
             SparkCluster cluster = clustersService.getCluster(clusterName);
@@ -86,8 +97,9 @@ public class FlameGraphTracker {
                 if (executorDump.threads == null) {
                     continue;
                 }
+                FlameGraphNodeDTO targetRoot = DRIVER_EXECUTOR_ID.equals(executorDump.executorId) ? driverRoot : executorsRoot;
                 for (ThreadDumpDTO thread : executorDump.threads) {
-                    mergeSample(root, thread);
+                    mergeSample(targetRoot, thread);
                     sampleCount++;
                 }
             }
@@ -119,13 +131,12 @@ public class FlameGraphTracker {
     }
 
     public FlameGraphSummaryDTO toSummaryDTO() {
-        long total = root.count;
         return new FlameGraphSummaryDTO(name, clusterName, sparkAppName, pollIntervalMillis, status,
-                sampleCount, total, createdAtEpochMillis, lastPolledAtEpochMillis, lastErrorMessage);
+                sampleCount, executorsRoot.count, driverRoot.count, createdAtEpochMillis, lastPolledAtEpochMillis, lastErrorMessage);
     }
 
     public FlameGraphDetailDTO toDetailDTO() {
-        return new FlameGraphDetailDTO(toSummaryDTO(), root);
+        return new FlameGraphDetailDTO(toSummaryDTO(), executorsRoot, driverRoot);
     }
 
 }

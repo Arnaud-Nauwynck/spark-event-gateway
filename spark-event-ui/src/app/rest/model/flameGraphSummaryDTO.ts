@@ -18,7 +18,8 @@ export interface FlameGraphSummaryDTO {
     pollIntervalMillis?: number;
     status?: FlameGraphStatus;
     sampleCount?: number;
-    totalCount?: number;
+    executorsTotalCount?: number;
+    driverTotalCount?: number;
     createdAtEpochMillis?: number;
     lastPolledAtEpochMillis?: number;
     lastErrorMessage?: string;

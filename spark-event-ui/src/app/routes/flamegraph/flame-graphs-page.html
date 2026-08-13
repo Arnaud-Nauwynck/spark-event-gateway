@@ -42,7 +42,8 @@
       <th>Spark App</th>
       <th>Status</th>
       <th>Samples</th>
-      <th>Total Count</th>
+      <th>Executors Count</th>
+      <th>Driver Count</th>
       <th>Last Polled</th>
       <th></th>
     </tr>
@@ -60,7 +61,8 @@
                 [class.text-bg-warning]="fg.status === 'SUSPENDED'">{{ fg.status }}</span>
         </td>
         <td>{{ fg.sampleCount }}</td>
-        <td>{{ fg.totalCount }}</td>
+        <td>{{ fg.executorsTotalCount }}</td>
+        <td>{{ fg.driverTotalCount }}</td>
         <td>{{ fg.lastPolledAtEpochMillis ? (fg.lastPolledAtEpochMillis | date:'medium') : '-' }}</td>
         <td class="text-end">
           @if (fg.status === 'RUNNING') {
@@ -72,7 +74,7 @@
         </td>
       </tr>
     } @empty {
-      <tr><td colspan="8" class="text-muted">No flame graphs yet.</td></tr>
+      <tr><td colspan="9" class="text-muted">No flame graphs yet.</td></tr>
     }
   </tbody>
 </table>

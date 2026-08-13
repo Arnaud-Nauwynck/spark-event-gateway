@@ -8,6 +8,10 @@ public class FlameGraphDetailDTO {
 
     public FlameGraphSummaryDTO summary;
 
-    public FlameGraphNodeDTO root;
+    /** merged flame graph tree over all non-driver executors' thread dumps. */
+    public FlameGraphNodeDTO executorsRoot;
+
+    /** merged flame graph tree over the driver's own thread dumps, kept separate from executors. */
+    public FlameGraphNodeDTO driverRoot;
 
 }

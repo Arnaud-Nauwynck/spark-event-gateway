@@ -14,5 +14,6 @@ import { FlameGraphNodeDTO } from './flameGraphNodeDTO';
 
 export interface FlameGraphDetailDTO {
     summary?: FlameGraphSummaryDTO;
-    root?: FlameGraphNodeDTO;
+    executorsRoot?: FlameGraphNodeDTO;
+    driverRoot?: FlameGraphNodeDTO;
 }
