@@ -11,8 +11,10 @@ import fr.an.spark.gateway.utils.LsUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -37,8 +39,14 @@ public class SparkAppsRestController {
     }
 
     @GetMapping("/cluster/{clusterName}/spark-apps")
-    public List<SparkAppSummaryDTO> listClusterSparkAppSummaries(@PathVariable("clusterName") String clusterName) {
+    public List<SparkAppSummaryDTO> listClusterSparkAppSummaries(
+            @PathVariable("clusterName") String clusterName,
+            @RequestParam(name = "day", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
         var cluster = sparkAppsDiscoveryService.getCluster(clusterName);
+        if (day != null) {
+            return cluster.listPastDayApps(day);
+        }
         var apps = cluster.listApps();
         return LsUtils.map(apps, app -> app.toAppSummaryDTO());
     }

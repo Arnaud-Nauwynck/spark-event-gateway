@@ -13,6 +13,7 @@ import fr.an.spark.gateway.clusters.remotedir.AbstractRemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.AdlsGen2RemoteDir;
 import fr.an.spark.gateway.clusters.remotedir.HadoopRemoteDir;
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
+import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
 import io.fabric8.kubernetes.api.model.Event;
 import io.fabric8.kubernetes.api.model.Node;
 import io.fabric8.kubernetes.api.model.Pod;
@@ -24,12 +25,15 @@ import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hadoop.conf.Configuration;
+import org.springframework.scheduling.annotation.Scheduled;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * SparkCluster tracking Spark applications submitted to a Kubernetes cluster via the
@@ -54,6 +58,13 @@ public class K8sSparkCluster extends SparkCluster {
 
     protected final AbstractRemoteDir eventLogDir;
 
+    /** writable, day-partitioned dir for persisted per-app summary JSON files, scoped to this cluster. Null if not configured (persistence disabled). */
+    @Nullable
+    protected final AbstractRemoteDir summaryOutputDir;
+
+    /** yyyy-MM-dd -> persisted app summaries for that past day, filled lazily. Today is never cached (still being written). */
+    protected final Map<LocalDate, List<SparkAppSummaryDTO>> _pastDayCache = new ConcurrentHashMap<>();
+
     protected final SharedIndexInformer<SparkApplication> sparkApplicationInformer;
     protected final SharedIndexInformer<Pod> podInformer;
     protected final SharedIndexInformer<Node> nodeInformer;
@@ -77,6 +88,16 @@ public class K8sSparkCluster extends SparkCluster {
         String eventLogDirUri = Objects.requireNonNull(src.getEventLogDirUri(),
                 "eventLogDirUri is required for Spark Cluster type SparkEventLogDir_K8s: " + clusterName);
         this.eventLogDir = createEventLogDir(eventLogDirUri, src);
+
+        String summaryOutputDirUri = src.getSummaryOutputDirUri();
+        if (summaryOutputDirUri != null) {
+            AbstractRemoteDir dir = createEventLogDir(summaryOutputDirUri, src).child(clusterName);
+            dir.mkdirs();
+            this.summaryOutputDir = dir;
+        } else {
+            this.summaryOutputDir = null;
+            log.warn("summaryOutputDirUri not configured for cluster {}: persisted app summaries disabled", clusterName);
+        }
 
         this.sparkApplicationInformer = createSparkApplicationInformer();
         this.podInformer = createPodInformer();
@@ -112,7 +133,7 @@ public class K8sSparkCluster extends SparkCluster {
         var appKey = new SparkClusterAppKey(clusterName, sparkAppName);
         synchronized (appListLock) {
             var app = (K8sSparkClusterApp) _cachedApps.computeIfAbsent(appKey,
-                    k -> new K8sSparkClusterApp(this, appKey, eventLogDir.child(sparkAppName)));
+                    k -> new K8sSparkClusterApp(this, appKey, eventLogDir.child(sparkAppName), summaryOutputDir));
             app.syncFromK8sResource(resource);
         }
         log.debug("SparkApplication {} added/updated in cluster {}", sparkAppName, clusterName);
@@ -333,6 +354,38 @@ public class K8sSparkCluster extends SparkCluster {
         synchronized (appListLock) {
             return new ArrayList<>(_cachedApps.values());
         }
+    }
+
+    // Periodic sweep: persists the summary of any cached app that has reached a terminal
+    // k8s state and isn't already persisted. This is the only trigger for writing summary
+    // files (no other code path writes them) - see K8sSparkClusterApp.buildAppSummaryDTO(),
+    // which only ever reads a persisted file if present, never writes one.
+    // -----------------------------------------------------------------------------------------------------------------
+
+    @Scheduled(fixedDelayString = "${app.k8sSummarySweepIntervalMs:60000}")
+    public void sweepFinishedAppsForPersistence() {
+        if (summaryOutputDir == null) {
+            return;
+        }
+        for (var app : listApps()) {
+            try {
+                ((K8sSparkClusterApp) app).persistSummaryIfFinishedAndNotYetPersisted();
+            } catch (Exception ex) {
+                log.warn("Failed to persist summary for app {} in cluster {}: {}", app.appName, clusterName, ex.getMessage(), ex);
+            }
+        }
+    }
+
+    @Override
+    public List<SparkAppSummaryDTO> listPastDayApps(LocalDate day) {
+        if (summaryOutputDir == null) {
+            return List.of();
+        }
+        if (day.equals(LocalDate.now())) {
+            // today's dir may still be actively written to by finishing apps: never cache, always re-list
+            return K8sSparkAppSummaryStore.listDay(summaryOutputDir, day);
+        }
+        return _pastDayCache.computeIfAbsent(day, d -> K8sSparkAppSummaryStore.listDay(summaryOutputDir, d));
     }
 
     public void close() {

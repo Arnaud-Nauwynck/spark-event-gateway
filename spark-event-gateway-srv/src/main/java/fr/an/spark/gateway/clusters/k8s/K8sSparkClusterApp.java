@@ -26,6 +26,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -36,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Queue;
+import java.util.Set;
 
 /**
  * {@link SparkClusterApp} implementation for a Spark app running on Kubernetes.
@@ -57,7 +61,16 @@ public class K8sSparkClusterApp extends SparkClusterApp {
 
     private static final int MAX_RETAINED_POD_EVENTS = 200;
 
+    /** k8s application states after which no further event-log data is expected. */
+    private static final Set<SparkApplicationStatus.ApplicationStateType> TERMINAL_STATES = Set.of(
+            SparkApplicationStatus.ApplicationStateType.COMPLETED,
+            SparkApplicationStatus.ApplicationStateType.FAILED,
+            SparkApplicationStatus.ApplicationStateType.SUBMISSION_FAILED);
+
     private AbstractRemoteDir appDir;
+
+    /** writable, day-partitioned dir for persisted summary JSON files, scoped to this cluster. Null if persistence is disabled. */
+    private final AbstractRemoteDir summaryOutputDir;
 
     /**
      * name of the k8s namespace/resource this app's SparkApplication CRD lives in, if discovered
@@ -86,9 +99,10 @@ public class K8sSparkClusterApp extends SparkClusterApp {
 
     // -----------------------------------------------------------------------------------------------------------------
 
-    public K8sSparkClusterApp(SparkCluster cluster, SparkClusterAppKey appKey, AbstractRemoteDir appDir) {
+    public K8sSparkClusterApp(SparkCluster cluster, SparkClusterAppKey appKey, AbstractRemoteDir appDir, AbstractRemoteDir summaryOutputDir) {
         super(cluster, appKey);
         this.appDir = appDir;
+        this.summaryOutputDir = summaryOutputDir;
     }
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -106,6 +120,32 @@ public class K8sSparkClusterApp extends SparkClusterApp {
     public SparkApplicationStatus.ApplicationStateType getState() {
         var status = (sparkApplicationResource != null) ? sparkApplicationResource.getStatus() : null;
         return (status != null && status.getApplicationState() != null) ? status.getApplicationState().getState() : null;
+    }
+
+    /** true once k8s reports a state after which no further event-log data is expected (COMPLETED/FAILED/SUBMISSION_FAILED). */
+    public boolean isTerminalState() {
+        return TERMINAL_STATES.contains(getState());
+    }
+
+    /**
+     * Best-known day the app started on: prefers the Spark event log's own ApplicationStart
+     * timestamp (only available once event logs have been parsed), falling back to the k8s
+     * CRD's creationTimestamp (available immediately, even before any event file exists).
+     */
+    private LocalDate resolveStartDay(SparkAppSummaryDTO builtSummary) {
+        if (builtSummary != null && builtSummary.applicationStart != null) {
+            return Instant.ofEpochMilli(builtSummary.applicationStart.event.time).atZone(ZoneId.systemDefault()).toLocalDate();
+        }
+        return resolveStartDayFromK8s();
+    }
+
+    private LocalDate resolveStartDayFromK8s() {
+        var metadata = (sparkApplicationResource != null) ? sparkApplicationResource.getMetadata() : null;
+        String creationTimestamp = (metadata != null) ? metadata.getCreationTimestamp() : null;
+        if (creationTimestamp == null) {
+            return null;
+        }
+        return Instant.parse(creationTimestamp).atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     public Map<String, SparkApplicationStatus.ExecutorState> getExecutorPodStates() {
@@ -219,14 +259,78 @@ public class K8sSparkClusterApp extends SparkClusterApp {
 
     @Override
     public SparkAppSummaryDTO buildAppSummaryDTO() {
+        SparkAppSummaryDTO persisted = readPersistedSummaryIfAny();
+        if (persisted != null) {
+            return persisted;
+        }
         AbstractRemoteFile summaryFile = findFile(appName + SPARK_APP_SUMMARY_SUFFIX);
         if (summaryFile != null) {
             // load from summary file
             return readSparkAppSummaryFile(summaryFile);
         } else {
-            // need parse first few events + write events summaries file...
-            return readSparkEventsAndWriteEventSummaries();
+            return buildSummaryFromEventLogs();
         }
+    }
+
+    /**
+     * Overridden so an in-progress (not-yet-terminal) app's summary is never cached forever
+     * by the base class - it must reflect live progress on every call until this app is
+     * known to be finished (persisted, or a terminal k8s state was observed).
+     */
+    @Override
+    public SparkAppSummaryDTO toAppSummaryDTO() {
+        if (cachedAppSummary != null) {
+            return cachedAppSummary;
+        }
+        SparkAppSummaryDTO res = buildAppSummaryDTO();
+        if (isTerminalState() || res.applicationEnd != null) {
+            cachedAppSummary = res;
+        }
+        return res;
+    }
+
+    /** Reads the persisted summary file for this app's resolved day, if one already exists. */
+    private SparkAppSummaryDTO readPersistedSummaryIfAny() {
+        if (summaryOutputDir == null) {
+            return null;
+        }
+        String sparkApplicationId = getApplicationId();
+        if (sparkApplicationId == null) {
+            return null;
+        }
+        LocalDate day = resolveStartDayFromK8s();
+        if (day == null) {
+            return null;
+        }
+        return K8sSparkAppSummaryStore.read(summaryOutputDir, day, sparkApplicationId);
+    }
+
+    /**
+     * Called periodically by {@code K8sSparkCluster}'s sweep. If this app has reached a
+     * terminal k8s state and isn't already persisted, builds its summary from the event logs
+     * and writes it to the day-partitioned summary store. No-op while the app is still running.
+     */
+    public void persistSummaryIfFinishedAndNotYetPersisted() {
+        if (summaryOutputDir == null || !isTerminalState()) {
+            return;
+        }
+        String sparkApplicationId = getApplicationId();
+        if (sparkApplicationId == null) {
+            return;
+        }
+        LocalDate probeDay = resolveStartDayFromK8s();
+        if (probeDay != null && K8sSparkAppSummaryStore.exists(summaryOutputDir, probeDay, sparkApplicationId)) {
+            return; // already persisted
+        }
+
+        SparkAppSummaryDTO summary = buildSummaryFromEventLogs();
+        LocalDate day = resolveStartDay(summary);
+        if (day == null) {
+            log.warn("Cannot resolve start day for app {} ({}), skipping persistence", appName, sparkApplicationId);
+            return;
+        }
+        K8sSparkAppSummaryStore.write(summaryOutputDir, day, sparkApplicationId, summary);
+        cachedAppSummary = summary;
     }
 
     protected SparkAppSummaryDTO readSparkAppSummaryFile(AbstractRemoteFile summaryFile) {
@@ -237,8 +341,10 @@ public class K8sSparkClusterApp extends SparkClusterApp {
         }
     }
 
-    protected SparkAppSummaryDTO readSparkEventsAndWriteEventSummaries() {
-        // NB: the shared k8s history dir is treated as read-only; computed summaries are not written back.
+    protected SparkAppSummaryDTO buildSummaryFromEventLogs() {
+        // NB: the shared k8s history dir is treated as read-only; this only builds the summary
+        // in-memory. Persisting it (if the app is finished) is the sweep's responsibility - see
+        // persistSummaryIfFinishedAndNotYetPersisted().
         var topRetainPolicy = new TopEventSummariesRetainPolicy(cluster.getTopEventSummariesRetainPolicy());
         var appSummaryBuilder = new SparkAppSummaryBuilder(clusterName, appName,
                 topRetainPolicy,

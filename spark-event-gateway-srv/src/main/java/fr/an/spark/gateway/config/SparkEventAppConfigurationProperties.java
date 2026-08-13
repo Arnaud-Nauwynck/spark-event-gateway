@@ -29,6 +29,11 @@ public class SparkEventAppConfigurationProperties {
         protected String k8sContext;
         protected String eventLogDirUri;
 
+        // writable dir for persisted per-app summary JSON files, day-partitioned:
+        // $summaryOutputDirUri/$clusterName/$yyyy-MM-dd/$sparkApplicationId.json
+        // (same URI schemes as eventLogDirUri: local path, hdfs://, s3a://, abfs(s)://)
+        protected String summaryOutputDirUri;
+
         // for eventLogDirUri scheme abfs:// / abfss:// (Azure Data Lake Storage Gen2)
         protected String adlsAccountUrl;
         protected String adlsFileSystemName;

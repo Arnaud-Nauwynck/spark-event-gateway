@@ -1,10 +1,12 @@
 package fr.an.spark.gateway.clusters;
 
 import fr.an.spark.gateway.config.SparkEventAppConfigurationProperties.SparkClusterConfProperties;
+import fr.an.spark.gateway.dto.eventSummary.SparkAppSummaryDTO;
 import fr.an.spark.gateway.utils.LsUtils;
 import lombok.Getter;
 import lombok.val;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,5 +35,10 @@ public abstract class SparkCluster {
             throw new IllegalArgumentException("No App with name: " + appName + " in Cluster: " + clusterName);
         }
         return found;
+    }
+
+    /** Persisted app summaries for a past day, for clusters that support day-partitioned persistence. */
+    public List<SparkAppSummaryDTO> listPastDayApps(LocalDate day) {
+        return List.of();
     }
 }
