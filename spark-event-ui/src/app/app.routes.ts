@@ -16,6 +16,7 @@ import {SparkAppExecutorsPage} from './routes/sparkapp-summary/executor/spark-ap
 import {SparkAppK8sPodEventsPage} from './routes/sparkapp-summary/k8s-pod-events/spark-app-k8s-pod-events-page';
 import {SparkAppNamePatternsPage} from './routes/sparkapp-name-pattern/spark-app-name-patterns-page';
 import {SparkAppsByNamePatternPage} from './routes/sparkapp-name-pattern/spark-apps-by-name-pattern-page';
+import {K8sNodesPage} from './routes/k8s-node/k8s-nodes-page';
 
 const PATH_clusterApp = 'cluster/:clusterName/spark-app/:sparkAppName';
 
@@ -25,6 +26,7 @@ export const ROUTES: Routes = [
 
 
   { path: 'clusters', component: SparkClustersTablePage},
+  { path: 'k8s-nodes', component: K8sNodesPage},
   { path: 'cluster/:clusterName', component: SparkClusterPage},
   { path: 'cluster/:clusterName/spark-app-name-patterns', component: SparkAppNamePatternsPage},
   { path: 'cluster/:clusterName/spark-apps-by-name-pattern', component: SparkAppsByNamePatternPage},

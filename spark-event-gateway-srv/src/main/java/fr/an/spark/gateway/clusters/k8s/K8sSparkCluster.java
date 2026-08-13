@@ -6,6 +6,7 @@ import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.SparkClusterAppKey;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplication;
 import fr.an.spark.gateway.clusters.k8s.crd.SparkApplicationList;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sAppPodInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodInfo;
@@ -361,6 +362,20 @@ public class K8sSparkCluster extends SparkCluster {
         synchronized (appListLock) {
             return new ArrayList<>(_cachedApps.values());
         }
+    }
+
+    @Override
+    public List<K8sAppPodInfo> listK8sPods() {
+        List<K8sAppPodInfo> res = new ArrayList<>();
+        synchronized (appListLock) {
+            for (var app : _cachedApps.values()) {
+                var k8sApp = (K8sSparkClusterApp) app;
+                for (var podInfo : k8sApp.getPodInfos().values()) {
+                    res.add(new K8sAppPodInfo(k8sApp.appName, podInfo));
+                }
+            }
+        }
+        return res;
     }
 
     // Periodic sweep: persists the summary of any cached app that has reached a terminal

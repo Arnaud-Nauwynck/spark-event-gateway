@@ -1,0 +1,57 @@
+<h1>K8s Pods</h1>
+
+<div class="container-fluid mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label">Cluster</label>
+      <select class="form-select" [ngModel]="clusterName()" (ngModelChange)="clusterName.set($event)">
+        <option value="">All clusters</option>
+        @for(cluster of clusters(); track cluster.clusterName) {
+          <option [value]="cluster.clusterName">{{cluster.clusterName}}</option>
+        }
+      </select>
+    </div>
+    <div class="col-auto">
+      <label class="form-label">Pod name contains</label>
+      <input type="text" class="form-control"
+             [ngModel]="podNameContains()" (ngModelChange)="podNameContains.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">Node name contains</label>
+      <input type="text" class="form-control"
+             [ngModel]="nodeNameContains()" (ngModelChange)="nodeNameContains.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">Spark app name contains</label>
+      <input type="text" class="form-control"
+             [ngModel]="sparkAppNameContains()" (ngModelChange)="sparkAppNameContains.set($event)" />
+    </div>
+    <div class="col-auto">
+      <label class="form-label">Phase</label>
+      <select class="form-select" [ngModel]="phase()" (ngModelChange)="phase.set($event)">
+        <option value="">Any</option>
+        <option value="Pending">Pending</option>
+        <option value="Running">Running</option>
+        <option value="Succeeded">Succeeded</option>
+        <option value="Failed">Failed</option>
+        <option value="Unknown">Unknown</option>
+      </select>
+    </div>
+    <div class="col-auto form-check">
+      <input type="checkbox" class="form-check-input" id="onlyUnhealthyToggle"
+             [ngModel]="onlyUnhealthy()" (ngModelChange)="onlyUnhealthy.set($event)" />
+      <label class="form-check-label" for="onlyUnhealthyToggle">Only unhealthy</label>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-primary" (click)="search()" [disabled]="loading()">Search</button>
+    </div>
+  </div>
+</div>
+
+@if(loading()) {
+  <p>Loading...</p>
+} @else {
+  <p>{{pods().length}} pod(s)</p>
+}
+
+<app-k8s-pods-table [pods]="pods()" heightStyle="600px" />

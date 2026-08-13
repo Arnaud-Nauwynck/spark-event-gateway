@@ -6,6 +6,7 @@ import {map} from 'rxjs/operators';
 import {
   K8sNodeFilterDTO, K8sNodeSummaryDTO,
   K8sPodEventFilterDTO, K8sPodEventSummaryDTO,
+  K8sPodFilterDTO, K8sPodSummaryDTO,
   NewCallSiteLongTemplateEventSummaryDTO,
   NewCallSiteShortTemplateEventSummaryDTO,
   NewPlanDescriptionTemplateEventSummaryDTO,
@@ -172,6 +173,13 @@ export class SparkApiService {
       ? `/api/spark-apps/k8s-nodes/search?clusterName=${encodeURIComponent(clusterName)}`
       : '/api/spark-apps/k8s-nodes/search';
     return this.httpClient.post<K8sNodeSummaryDTO[]>(reqUrl, filter);
+  }
+
+  searchK8sPods$(filter: K8sPodFilterDTO, clusterName?: string): Observable<K8sPodSummaryDTO[]> {
+    const reqUrl = clusterName
+      ? `/api/spark-apps/k8s-pods/search?clusterName=${encodeURIComponent(clusterName)}`
+      : '/api/spark-apps/k8s-pods/search';
+    return this.httpClient.post<K8sPodSummaryDTO[]>(reqUrl, filter);
   }
 
   protected sparkAppRequestUrl(sparkAppKey: SparkAppKey): string {

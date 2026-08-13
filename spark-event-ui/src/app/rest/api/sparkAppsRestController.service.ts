@@ -25,6 +25,10 @@ import { K8sPodEventFilterDTO } from '../model/k8sPodEventFilterDTO';
 // @ts-ignore
 import { K8sPodEventSummaryDTO } from '../model/k8sPodEventSummaryDTO';
 // @ts-ignore
+import { K8sPodFilterDTO } from '../model/k8sPodFilterDTO';
+// @ts-ignore
+import { K8sPodSummaryDTO } from '../model/k8sPodSummaryDTO';
+// @ts-ignore
 import { NodeDuplicatesWithinSqlExecAnalysisDTO } from '../model/nodeDuplicatesWithinSqlExecAnalysisDTO';
 // @ts-ignore
 import { SparkAppEventSummaries200ResponseInner } from '../model/sparkAppEventSummaries200ResponseInner';
@@ -654,6 +658,68 @@ export class SparkAppsRestControllerService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: k8sPodEventFilterDTO,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * @param clusterName
+     * @param k8sPodFilterDTO
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public searchK8sPods(clusterName?: string, k8sPodFilterDTO?: K8sPodFilterDTO, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<K8sPodSummaryDTO>>;
+    public searchK8sPods(clusterName?: string, k8sPodFilterDTO?: K8sPodFilterDTO, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<K8sPodSummaryDTO>>>;
+    public searchK8sPods(clusterName?: string, k8sPodFilterDTO?: K8sPodFilterDTO, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<K8sPodSummaryDTO>>>;
+    public searchK8sPods(clusterName?: string, k8sPodFilterDTO?: K8sPodFilterDTO, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new HttpParams({encoder: this.encoder});
+        localVarQueryParameters = this.addToHttpParams(localVarQueryParameters,
+          <any>clusterName, 'clusterName');
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        let localVarHttpHeaderAcceptContentType: string | undefined = 'application/json';
+        if (localVarHttpHeaderAcceptContentType !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', localVarHttpHeaderAcceptContentType);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/spark-apps/k8s-pods/search`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<K8sPodSummaryDTO>>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: k8sPodFilterDTO,
+                params: localVarQueryParameters,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

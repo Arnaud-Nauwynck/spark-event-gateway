@@ -7,10 +7,13 @@ import fr.an.spark.gateway.clusters.k8s.K8sSparkClusterApp;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sNodeFilterMatcher;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventFilterMatcher;
 import fr.an.spark.gateway.clusters.k8s.resources.K8sPodEventInfo;
+import fr.an.spark.gateway.clusters.k8s.resources.K8sPodFilterMatcher;
 import fr.an.spark.gateway.dto.clusters.K8sNodeFilterDTO;
 import fr.an.spark.gateway.dto.clusters.K8sNodeSummaryDTO;
 import fr.an.spark.gateway.dto.clusters.K8sPodEventFilterDTO;
 import fr.an.spark.gateway.dto.clusters.K8sPodEventSummaryDTO;
+import fr.an.spark.gateway.dto.clusters.K8sPodFilterDTO;
+import fr.an.spark.gateway.dto.clusters.K8sPodSummaryDTO;
 import fr.an.spark.gateway.dto.clusters.SparkAppNamePatternDTO;
 import fr.an.spark.gateway.dto.clusters.SparkClusterDTO;
 import fr.an.spark.gateway.dto.clusters.SqlExecutionEventsDTO;
@@ -142,6 +145,30 @@ public class SparkAppsRestController {
             for (var node : cluster.listK8sNodes()) {
                 var dto = K8sNodeFilterMatcher.toDTO(cluster.clusterName, node);
                 if (K8sNodeFilterMatcher.matches(dto, filter)) {
+                    res.add(dto);
+                }
+            }
+        }
+        return res;
+    }
+
+    @PostMapping(path = "/k8s-pods/search")
+    public List<K8sPodSummaryDTO> searchK8sPods(
+            @RequestParam(name = "clusterName", required = false) String clusterName,
+            @RequestBody(required = false) K8sPodFilterDTO filter) {
+        List<SparkCluster> clusters = (clusterName != null)
+                ? List.of(sparkAppsDiscoveryService.getCluster(clusterName))
+                : sparkAppsDiscoveryService.listClusters();
+
+        List<K8sPodSummaryDTO> res = new ArrayList<>();
+        for (var cluster : clusters) {
+            if (filter != null && filter.clusterNames != null && !filter.clusterNames.isEmpty()
+                    && !filter.clusterNames.contains(cluster.clusterName)) {
+                continue;
+            }
+            for (var appPod : cluster.listK8sPods()) {
+                var dto = K8sPodFilterMatcher.toDTO(cluster.clusterName, appPod);
+                if (K8sPodFilterMatcher.matches(dto, filter)) {
                     res.add(dto);
                 }
             }
