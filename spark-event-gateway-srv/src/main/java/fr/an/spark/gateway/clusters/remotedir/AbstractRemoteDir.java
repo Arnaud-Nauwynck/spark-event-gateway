@@ -35,6 +35,13 @@ public abstract class AbstractRemoteDir {
      */
     public abstract OutputStream openOutputStream(String fileName) throws IOException;
 
+    /**
+     * Opens an OutputStream to append to a file named {@code fileName} directly under this dir,
+     * creating it if it doesn't exist. Not all implementations support append (ex: a read-only
+     * remote history dir) and may throw {@link UnsupportedOperationException}.
+     */
+    public abstract OutputStream openOutputStreamAppend(String fileName) throws IOException;
+
     @Override
     public String toString() {
         return path;

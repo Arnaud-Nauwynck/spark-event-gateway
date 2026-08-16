@@ -418,10 +418,10 @@ export class TasksTimelineCanvasComponent
           } else {
             // all lanes occupied — choose the lane with the smallest end (will overlap)
             let minIdx = 0;
-            let minvar = laneEnds[0];
+            let minVal = laneEnds[0];
             for (let k = 1; k < laneEnds.length; k++) {
               if (laneEnds[k] < minVal) {
-                minvar = laneEnds[k];
+                minVal = laneEnds[k];
                 minIdx = k;
               }
             }

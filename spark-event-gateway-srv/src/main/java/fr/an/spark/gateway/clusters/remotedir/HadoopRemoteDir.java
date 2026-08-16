@@ -97,4 +97,13 @@ public class HadoopRemoteDir extends AbstractRemoteDir {
     public OutputStream openOutputStream(String fileName) throws IOException {
         return fileSystem.create(new Path(hadoopPath, fileName));
     }
+
+    @Override
+    public OutputStream openOutputStreamAppend(String fileName) throws IOException {
+        Path filePath = new Path(hadoopPath, fileName);
+        if (fileSystem.exists(filePath)) {
+            return fileSystem.append(filePath);
+        }
+        return fileSystem.create(filePath);
+    }
 }

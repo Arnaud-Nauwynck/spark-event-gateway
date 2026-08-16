@@ -2,6 +2,6 @@
 app:
   sparkClusters:
     - name: local
-      type: SparkEventLogDir_Local
+      type: LOCAL
       sourceLocalDir: './data/spark-events'
       destSummaryLocalDir: './data/spark-events'

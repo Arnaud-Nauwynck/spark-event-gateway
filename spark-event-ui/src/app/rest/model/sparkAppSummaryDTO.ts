@@ -8,20 +8,20 @@
  * Do not edit the class manually.
  */
 import { SparkEnvironmentUpdateEventSummaryDTO } from './sparkEnvironmentUpdateEventSummaryDTO';
-import { K8sPodEventSummaryDTO } from './k8sPodEventSummaryDTO';
-import { SparkAppMetricsDTO } from './sparkAppMetricsDTO';
-import { ExecutorSummaryDTO } from './executorSummaryDTO';
-import { SparkApplicationStartEventSummaryDTO } from './sparkApplicationStartEventSummaryDTO';
-import { SparkTopLevelJobExecEventSummaryDTO } from './sparkTopLevelJobExecEventSummaryDTO';
-import { TemplateDictionariesEntriesDTO } from './templateDictionariesEntriesDTO';
 import { SparkApplicationEndEventSummaryDTO } from './sparkApplicationEndEventSummaryDTO';
 import { SparkResourceProfileAddedEventSummaryDTO } from './sparkResourceProfileAddedEventSummaryDTO';
 import { RepeatedLongestTopLevelJobExecsPerCallSiteDTO } from './repeatedLongestTopLevelJobExecsPerCallSiteDTO';
-import { SparkSQLExecutionEventSummaryDTO } from './sparkSQLExecutionEventSummaryDTO';
 import { SparkApplicationConfigDTO } from './sparkApplicationConfigDTO';
 import { RepeatedLongestSqlExecsPerCallSiteDTO } from './repeatedLongestSqlExecsPerCallSiteDTO';
 import { SparkLogStartEventSummaryDTO } from './sparkLogStartEventSummaryDTO';
+import { SparkAppMetricsDTO } from './sparkAppMetricsDTO';
+import { SparkApplicationStartEventSummaryDTO } from './sparkApplicationStartEventSummaryDTO';
+import { SparkTopLevelJobExecEventSummaryDTO } from './sparkTopLevelJobExecEventSummaryDTO';
+import { K8sPodEventSummaryDTO } from './k8sPodEventSummaryDTO';
+import { TemplateDictionariesEntriesDTO } from './templateDictionariesEntriesDTO';
+import { ExecutorSummaryDTO } from './executorSummaryDTO';
 import { SparkAppCommentDTO } from './sparkAppCommentDTO';
+import { SparkSQLExecutionEventSummaryDTO } from './sparkSQLExecutionEventSummaryDTO';
 
 
 export interface SparkAppSummaryDTO { 

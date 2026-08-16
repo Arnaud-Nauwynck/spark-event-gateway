@@ -19,6 +19,15 @@ public class SparkAppSummaryDTO {
 
     public List<ExecutorSummaryDTO> executorSummaries;
 
+    /** name of the last event log file read from, so a poll/restart can resume from here instead of re-scanning from file 1. */
+    public String lastReadFileName;
+
+    /** byte length of lastReadFileName as of the last successful read; unread bytes beyond this are new content to poll. */
+    public long lastReadFileLength;
+
+    /** epoch millis this summary was last (re-)persisted to disk. */
+    public long lastSaveTimeMillis;
+
     // TODO @Deprecated..
     public SparkApplicationStartEventSummaryDTO applicationStart;
     public SparkApplicationEndEventSummaryDTO applicationEnd;

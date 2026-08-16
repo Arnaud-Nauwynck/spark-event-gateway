@@ -24,9 +24,18 @@ public class SparkEventAppConfigurationProperties {
     /** local json file where user-defined K8sEventPattern rules are persisted. */
     protected String k8sEventPatternFile = "./data/k8s-event-patterns.json";
 
+    /** how often (millis) LocalSparkCluster scans sourceLocalDir for new app subdirectories. */
+    protected long localDirAppScanIntervalMillis = 60_000;
+
+    /** how often (millis) LocalSparkApp polls its event log files for newly appended lines. */
+    protected long localEventLogPollIntervalMillis = 120_000;
+
+    /** minimum delay (millis) between two persisted writes of a live app's -sparkapp-summary.json while polling. */
+    protected long localAppSummaryMinSaveIntervalMillis = 30_000;
+
     public enum SparkClusterType {
-        SparkEventLogDir_Local,
-        SparkEventLogDir_K8s
+        LOCAL,
+        K8S
     }
 
     @Data

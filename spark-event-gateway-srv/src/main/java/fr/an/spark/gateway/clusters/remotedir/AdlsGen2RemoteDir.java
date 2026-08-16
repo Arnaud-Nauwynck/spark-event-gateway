@@ -112,4 +112,11 @@ public class AdlsGen2RemoteDir extends AbstractRemoteDir {
         var fileClient = fileSystemClient.createFile(filePath, true);
         return fileClient.getOutputStream();
     }
+
+    @Override
+    public OutputStream openOutputStreamAppend(String fileName) throws IOException {
+        // ADLS Gen2 file append requires flush/offset bookkeeping not modeled by a plain OutputStream;
+        // not needed for K8sSparkCluster's read-only usage of this backend. Not supported for now.
+        throw new UnsupportedOperationException("Append is not supported for AdlsGen2RemoteDir: " + fileName);
+    }
 }

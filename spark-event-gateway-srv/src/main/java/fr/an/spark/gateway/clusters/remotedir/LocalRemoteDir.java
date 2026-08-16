@@ -59,4 +59,9 @@ public class LocalRemoteDir extends AbstractRemoteDir {
     public OutputStream openOutputStream(String fileName) throws IOException {
         return new FileOutputStream(new File(dir, fileName));
     }
+
+    @Override
+    public OutputStream openOutputStreamAppend(String fileName) throws IOException {
+        return new FileOutputStream(new File(dir, fileName), true);
+    }
 }

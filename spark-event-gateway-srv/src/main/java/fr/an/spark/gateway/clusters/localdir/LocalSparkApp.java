@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.clusters.localdir;
 
+import fr.an.spark.gateway.clusters.EventLogTrackerReader;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.SparkClusterAppKey;
@@ -22,6 +23,7 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -30,6 +32,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Queue;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * {@link SparkClusterApp} implementation for a Spark app whose event logs live in a local
@@ -50,6 +55,11 @@ public class LocalSparkApp extends SparkClusterApp {
      * Not used yet, reserved for future features (ex: checking liveness, attaching a debugger, ...).
      */
     private final Long driverProcessId;
+
+    private volatile ScheduledFuture<?> pollScheduledFuture;
+    private SparkAppSummaryBuilder pollingSummaryBuilder; // kept alive across polls once started
+    private long appSummaryMinSaveIntervalMillis;
+    private volatile boolean summaryDirty; // true if cachedAppSummary has changes not yet flushed to disk
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -159,6 +169,7 @@ public class LocalSparkApp extends SparkClusterApp {
             List<SparkEventFileSummary> fileSummaries = LsUtils.map(eventFiles, f -> SparkEventFileSummary.parseFileName(f.fileName));
             Map<Integer, SparkEventFileSummary> fileSummariesByNum = MapUtils.toMap(fileSummaries, fs -> fs.fileNum);
 
+            AbstractRemoteFile lastFile = null;
             for (int fileNum = 1; ; fileNum++) {
                 SparkEventFileSummary fileSummary = fileSummariesByNum.get(fileNum);
                 if (fileSummary == null) {
@@ -166,6 +177,7 @@ public class LocalSparkApp extends SparkClusterApp {
                     break;
                 }
                 AbstractRemoteFile file = findFile(fileSummary.fileName);
+                lastFile = file;
                 try (InputStream fileStream = file.openInputStream()) {
                     var lineReader = fileSummary.streamToLineReader(fileStream);
 
@@ -177,11 +189,121 @@ public class LocalSparkApp extends SparkClusterApp {
                 }
             }
 
+            if (lastFile != null) {
+                appSummaryBuilder.lastReadFileName = lastFile.fileName;
+                appSummaryBuilder.lastReadFileLength = lastFile.length();
+            }
             return appSummaryBuilder.build();
         } catch (IOException ex) {
             throw new RuntimeException("Failed to write summary event log for " + appKey, ex);
         }
     }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // incremental polling of a still-running app's event log
+
+    /**
+     * Starts polling this app's event log files for newly appended lines, every {@code pollIntervalMillis},
+     * on the given shared scheduler. Idempotent (a second call while already polling is a no-op). Does
+     * nothing if the app already ended (per the cold-start summary read triggered by this call).
+     */
+    public synchronized void startPolling(ScheduledExecutorService scheduler, long pollIntervalMillis, long minSaveIntervalMillis) {
+        if (pollScheduledFuture != null) {
+            return; // idempotent - already polling
+        }
+        this.appSummaryMinSaveIntervalMillis = minSaveIntervalMillis;
+
+        SparkAppSummaryDTO existing = toAppSummaryDTO(); // triggers cold-start build if needed (existing behavior)
+        if (existing.applicationEnd != null) {
+            log.debug("App {} already ended - not scheduling polling", appKey);
+            return;
+        }
+        pollScheduledFuture = scheduler.scheduleWithFixedDelay(
+                this::pollNewEventsSafely, pollIntervalMillis, pollIntervalMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /** Cancels any scheduled polling for this app and flushes+closes the incremental summary builder. */
+    public synchronized void stopPolling() {
+        if (pollScheduledFuture != null) {
+            pollScheduledFuture.cancel(false);
+            pollScheduledFuture = null;
+        }
+        if (pollingSummaryBuilder != null) {
+            if (summaryDirty && cachedAppSummary != null) {
+                cachedAppSummary.lastSaveTimeMillis = System.currentTimeMillis();
+                writeSparkAppSummaryFile(cachedAppSummary);
+                summaryDirty = false;
+            }
+            pollingSummaryBuilder.close();
+            pollingSummaryBuilder = null;
+        }
+    }
+
+    private void pollNewEventsSafely() {
+        try {
+            boolean ended = pollNewEvents();
+            if (ended) {
+                stopPolling();
+            }
+        } catch (Exception ex) {
+            log.warn("App {}: unexpected error during scheduled event-log poll: {}", appKey, ex.getMessage(), ex);
+        }
+    }
+
+    private synchronized boolean pollNewEvents() {
+        if (pollingSummaryBuilder == null) {
+            // lazily create + keep alive: reopen the summaries output stream in APPEND mode, so the
+            // cold-start-written content (from readSparkEventsAndWriteEventSummaries) is preserved.
+            var topRetainPolicy = new TopEventSummariesRetainPolicy(cluster.getTopEventSummariesRetainPolicy());
+            OutputStream out;
+            try {
+                out = new BufferedOutputStream(appDir.openOutputStreamAppend(appName + SPARK_EVENT_SUMMARIES_SUFFIX));
+            } catch (IOException ex) {
+                log.warn("App {}: failed to open event summaries file for append: {}", appKey, ex.getMessage(), ex);
+                return false;
+            }
+            pollingSummaryBuilder = new SparkAppSummaryBuilder(clusterName, appName, topRetainPolicy, out);
+
+            this.eventLogTrackerReader = new EventLogTrackerReader(List.of(), pollingSummaryBuilder.getSparkContextTracker());
+            List<AbstractRemoteFile> initialFiles = listEventFiles();
+            String resumeFileName = cachedAppSummary != null ? cachedAppSummary.lastReadFileName : null;
+            long resumeOffset = cachedAppSummary != null ? cachedAppSummary.lastReadFileLength : 0L;
+            eventLogTrackerReader.seekTo(initialFiles, resumeFileName, resumeOffset);
+        }
+
+        List<AbstractRemoteFile> currentFiles = LsUtils.sortBy(listEventFiles(), f -> f.fileName);
+        boolean any;
+        try {
+            any = eventLogTrackerReader.pollNewLines(currentFiles);
+        } catch (IOException ex) {
+            log.warn("App {}: failed reading new event lines: {}", appKey, ex.getMessage(), ex);
+            return false;
+        }
+
+        if (any) {
+            AbstractRemoteFile currentFile = currentFiles.isEmpty() ? null : currentFiles.get(
+                    Math.min(eventLogTrackerReader.getCurrentFileIndex(), currentFiles.size() - 1));
+            if (currentFile != null) {
+                pollingSummaryBuilder.lastReadFileName = currentFile.fileName;
+                pollingSummaryBuilder.lastReadFileLength = currentFile.length();
+            }
+            SparkAppSummaryDTO snapshot = pollingSummaryBuilder.buildSnapshot();
+            updateCachedAppSummary(snapshot);
+            summaryDirty = true;
+        }
+
+        long now = System.currentTimeMillis();
+        if (summaryDirty && cachedAppSummary != null
+                && (now - cachedAppSummary.lastSaveTimeMillis) >= appSummaryMinSaveIntervalMillis) {
+            cachedAppSummary.lastSaveTimeMillis = now;
+            writeSparkAppSummaryFile(cachedAppSummary);
+            summaryDirty = false;
+        }
+
+        return eventLogTrackerReader.hasSeenApplicationEnd();
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
 
     @Override
     public Iterator<SparkEvent> getSparkEventsIterator() {

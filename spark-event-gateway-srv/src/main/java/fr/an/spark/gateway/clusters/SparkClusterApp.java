@@ -57,6 +57,11 @@ public abstract class SparkClusterApp {
 
     protected abstract SparkAppSummaryDTO buildAppSummaryDTO();
 
+    /** Updates the in-memory cached summary in place (ex: after an incremental poll read new events). */
+    protected synchronized void updateCachedAppSummary(SparkAppSummaryDTO updated) {
+        this.cachedAppSummary = updated;
+    }
+
     /** (Re)persists the given summary (including its {@code comments}) to this app's summary store. */
     protected abstract void persistAppSummary(SparkAppSummaryDTO summary);
 

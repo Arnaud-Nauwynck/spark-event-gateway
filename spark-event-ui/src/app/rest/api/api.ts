@@ -1,5 +1,13 @@
+export * from './flameGraphRestController.service';
+import { FlameGraphRestControllerService } from './flameGraphRestController.service';
+export * from './k8sEventPatternRestController.service';
+import { K8sEventPatternRestControllerService } from './k8sEventPatternRestController.service';
 export * from './sparkAppsRestController.service';
 import { SparkAppsRestControllerService } from './sparkAppsRestController.service';
 export * from './sparkEventRestController.service';
 import { SparkEventRestControllerService } from './sparkEventRestController.service';
-export const APIS = [SparkAppsRestControllerService, SparkEventRestControllerService];
+export * from './sqlExecutionPatternRestController.service';
+import { SqlExecutionPatternRestControllerService } from './sqlExecutionPatternRestController.service';
+export * from './threadDumpClassificationRestController.service';
+import { ThreadDumpClassificationRestControllerService } from './threadDumpClassificationRestController.service';
+export const APIS = [FlameGraphRestControllerService, K8sEventPatternRestControllerService, SparkAppsRestControllerService, SparkEventRestControllerService, SqlExecutionPatternRestControllerService, ThreadDumpClassificationRestControllerService];

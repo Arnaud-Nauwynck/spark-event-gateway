@@ -33,6 +33,10 @@ public class SparkAppSummaryBuilder {
 
     protected LongestEventSummariesRetainBuilder longestEventSummariesRetainBuilder;
 
+    /** set by callers (ex: incremental poller) right before buildSnapshot(), to stamp resume position onto the DTO. */
+    public String lastReadFileName;
+    public long lastReadFileLength;
+
 
 
     // TODO @Deprecated..
@@ -92,6 +96,10 @@ public class SparkAppSummaryBuilder {
         JsonUtils.writeJson(writer, src);
     }
 
+    public SparkContextTracker getSparkContextTracker() {
+        return sparkContextTracker;
+    }
+
 
     public void addEventSummaryToAppSummary(
             SparkEventSummaryDTO eventSummary
@@ -142,8 +150,14 @@ public class SparkAppSummaryBuilder {
 
 
     public SparkAppSummaryDTO build() {
+        var res = buildSnapshot();
+        close();
+        return res;
+    }
+
+    /** Closes the underlying summaryEventOutputStream, if any. Call once, when no more polling will occur. */
+    public void close() {
         if (summaryEventOutputStream != null) {
-            // flush + close file
             try {
                 summaryEventOutputStream.close();
             } catch (Exception ex) {
@@ -151,7 +165,14 @@ public class SparkAppSummaryBuilder {
             }
             this.summaryEventOutputStream = null;
         }
+    }
 
+    /**
+     * Assembles a fresh {@link SparkAppSummaryDTO} snapshot from everything dispatched so far,
+     * WITHOUT closing the output stream - safe to call repeatedly (ex: once per poll) while more
+     * events are still expected.
+     */
+    public SparkAppSummaryDTO buildSnapshot() {
         var longestSqlExecs = longestEventSummariesRetainBuilder.longestSqlExecs();
         var longestTopLevelJobExecs = longestEventSummariesRetainBuilder.longestTopLevelJobs();
 
@@ -174,6 +195,7 @@ public class SparkAppSummaryBuilder {
                 sparkContextTracker.toSparkAppConfigDTO(), //
                 sparkContextTracker.toAppMetricsDTO(), //
                 sparkContextTracker.toExecutorSummaries(), //
+                lastReadFileName, lastReadFileLength, 0L, //
                 applicationStart, applicationEnd, logStart, resourceProfileAdded, envUpdate, //
                 longestSqlExecs, //
                 longestTopLevelJobExecs, //
