@@ -74,6 +74,9 @@ public abstract class SparkClusterApp {
         var now = System.currentTimeMillis();
         var comment = new SparkAppCommentDTO(UUID.randomUUID().toString(),
                 req.text, req.category, req.severity, req.author, now, now);
+        if (summary.comments == null) {
+            summary.comments = new ArrayList<>();
+        }
         summary.comments.add(comment);
         persistAppSummary(summary);
         return comment;
@@ -81,7 +84,7 @@ public abstract class SparkClusterApp {
 
     public synchronized SparkAppCommentDTO updateComment(String commentId, SparkAppCommentCreateDTO req) {
         var summary = toAppSummaryDTO();
-        var existing = LsUtils.findFirst(summary.comments, c -> c.id.equals(commentId));
+        var existing = summary.comments != null ? LsUtils.findFirst(summary.comments, c -> c.id.equals(commentId)) : null;
         if (existing == null) {
             throw new IllegalArgumentException("No comment with id: " + commentId + " for app " + appKey);
         }
@@ -96,7 +99,9 @@ public abstract class SparkClusterApp {
 
     public synchronized void deleteComment(String commentId) {
         var summary = toAppSummaryDTO();
-        summary.comments.removeIf(c -> c.id.equals(commentId));
+        if (summary.comments != null) {
+            summary.comments.removeIf(c -> c.id.equals(commentId));
+        }
         persistAppSummary(summary);
     }
 

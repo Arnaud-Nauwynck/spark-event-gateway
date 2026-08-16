@@ -1,6 +1,6 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
 import {provideRouter, withHashLocation} from '@angular/router';
-// import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
 import { ROUTES } from './app.routes';
 import {SparkApiService} from './services/SparkApiService';
@@ -15,7 +15,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    // provideAnimationsAsync(),
+    provideAnimationsAsync(),
     provideHttpClient(),
     provideRouter(ROUTES, withHashLocation()),
     // Bootstrap
