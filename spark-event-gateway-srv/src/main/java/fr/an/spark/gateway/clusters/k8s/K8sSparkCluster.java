@@ -31,7 +31,6 @@ import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hadoop.conf.Configuration;
-import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -40,6 +39,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * SparkCluster tracking Spark applications submitted to a Kubernetes cluster via the
@@ -90,10 +92,20 @@ public class K8sSparkCluster extends SparkCluster {
     // @GuardedBy("appListLock")
     protected final Map<SparkClusterAppKey, SparkClusterApp> _cachedApps = new LinkedHashMap<>();
 
+    protected final ScheduledExecutorService pollScheduler;
+    protected final long eventLogPollIntervalMillis;
+    protected final long appSummaryMinSaveIntervalMillis;
+
     // -----------------------------------------------------------------------------------------------------------------
 
-    public K8sSparkCluster(SparkClusterConfProperties src) {
+    public K8sSparkCluster(SparkClusterConfProperties src,
+                            ScheduledExecutorService pollScheduler,
+                            long eventLogPollIntervalMillis,
+                            long appSummaryMinSaveIntervalMillis) {
         super(src);
+        this.pollScheduler = pollScheduler;
+        this.eventLogPollIntervalMillis = eventLogPollIntervalMillis;
+        this.appSummaryMinSaveIntervalMillis = appSummaryMinSaveIntervalMillis;
         this.k8sNamespace = src.getK8sNamespace();
         this.k8sClient = createKubernetesClient(src);
         this.executorThreadsService = new K8sSparkAppExecutorThreadsService(k8sClient);
@@ -145,10 +157,20 @@ public class K8sSparkCluster extends SparkCluster {
     protected void onSparkApplicationAddOrUpdate(SparkApplication resource) {
         String sparkAppName = resource.getMetadata().getName();
         var appKey = new SparkClusterAppKey(clusterName, sparkAppName);
+        K8sSparkClusterApp app;
+        boolean isNew;
         synchronized (appListLock) {
-            var app = (K8sSparkClusterApp) _cachedApps.computeIfAbsent(appKey,
-                    k -> new K8sSparkClusterApp(this, appKey, eventLogDir.child(sparkAppName), summaryOutputDir));
+            boolean[] isNewHolder = { false };
+            app = (K8sSparkClusterApp) _cachedApps.computeIfAbsent(appKey, k -> {
+                isNewHolder[0] = true;
+                return new K8sSparkClusterApp(this, appKey, eventLogDir.child(sparkAppName), summaryOutputDir);
+            });
+            isNew = isNewHolder[0];
             app.syncFromK8sResource(resource);
+        }
+        if (isNew) {
+            // outside appListLock: startPolling() may trigger a cold-start full event-log read (blocking I/O)
+            app.startPolling(pollScheduler, eventLogPollIntervalMillis, appSummaryMinSaveIntervalMillis);
         }
         log.debug("SparkApplication {} added/updated in cluster {}", sparkAppName, clusterName);
     }
@@ -453,12 +475,28 @@ public class K8sSparkCluster extends SparkCluster {
     }
 
     // Periodic sweep: persists the summary of any cached app that has reached a terminal
-    // k8s state and isn't already persisted. This is the only trigger for writing summary
-    // files (no other code path writes them) - see K8sSparkClusterApp.buildAppSummaryDTO(),
-    // which only ever reads a persisted file if present, never writes one.
+    // k8s state and isn't already persisted. Acts as a safety net alongside per-app polling
+    // (see K8sSparkClusterApp.startPolling()) for apps whose poller stopped/errored before
+    // persistence happened, or that were discovered already-terminal.
+    // NB: driven explicitly via the shared pollScheduler (started by startBackgroundSweep(),
+    // called once by SparkClustersService after construction) - NOT via @Scheduled, since
+    // K8sSparkCluster is a plain POJO constructed with `new`, not a Spring-managed bean, so
+    // annotation-driven scheduling never actually fires for it.
     // -----------------------------------------------------------------------------------------------------------------
 
-    @Scheduled(fixedDelayString = "${app.k8sSummarySweepIntervalMs:60000}")
+    private volatile ScheduledFuture<?> sweepScheduledFuture;
+
+    /** Idempotent. Schedules {@link #sweepFinishedAppsForPersistence()} on the shared pollScheduler. */
+    public void startBackgroundSweep() {
+        synchronized (appListLock) {
+            if (sweepScheduledFuture != null) {
+                return; // idempotent - already started
+            }
+            sweepScheduledFuture = pollScheduler.scheduleWithFixedDelay(
+                    this::sweepFinishedAppsForPersistence, appSummaryMinSaveIntervalMillis, appSummaryMinSaveIntervalMillis, TimeUnit.MILLISECONDS);
+        }
+    }
+
     public void sweepFinishedAppsForPersistence() {
         if (summaryOutputDir == null) {
             return;

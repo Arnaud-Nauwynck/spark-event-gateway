@@ -40,6 +40,8 @@ public class SparkClustersService {
                 clusters.put(clusterConf.getName(), cluster);
                 if (cluster instanceof LocalSparkCluster localCluster) {
                     localCluster.startBackgroundAppScan();
+                } else if (cluster instanceof K8sSparkCluster k8sCluster) {
+                    k8sCluster.startBackgroundSweep();
                 }
             }
         }
@@ -52,7 +54,9 @@ public class SparkClustersService {
                     appProps.getLocalDirAppScanIntervalMillis(),
                     appProps.getLocalEventLogPollIntervalMillis(),
                     appProps.getLocalAppSummaryMinSaveIntervalMillis());
-            case K8S -> new K8sSparkCluster(src);
+            case K8S -> new K8sSparkCluster(src, sharedPollScheduler,
+                    appProps.getK8sEventLogPollIntervalMillis(),
+                    appProps.getK8sAppSummaryMinSaveIntervalMillis());
             default -> throw new IllegalArgumentException("Unknown Spark Cluster Type: " + type);
         };
     }

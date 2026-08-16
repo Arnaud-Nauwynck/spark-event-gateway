@@ -1,5 +1,6 @@
 package fr.an.spark.gateway.clusters.k8s;
 
+import fr.an.spark.gateway.clusters.EventLogTrackerReader;
 import fr.an.spark.gateway.clusters.SparkCluster;
 import fr.an.spark.gateway.clusters.SparkClusterApp;
 import fr.an.spark.gateway.clusters.SparkClusterAppKey;
@@ -40,6 +41,9 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * {@link SparkClusterApp} implementation for a Spark app running on Kubernetes.
@@ -96,6 +100,11 @@ public class K8sSparkClusterApp extends SparkClusterApp {
 
     /** bounded, most-recent-last, list of k8s Events referencing one of this app's pods. */
     private final Deque<K8sPodEventInfo> recentPodEvents = new ArrayDeque<>();
+
+    private volatile ScheduledFuture<?> pollScheduledFuture;
+    private SparkAppSummaryBuilder pollingSummaryBuilder; // kept alive across polls once started
+    private long appSummaryMinSaveIntervalMillis;
+    private volatile boolean summaryDirty; // true if cachedAppSummary has changes not yet persisted
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -377,6 +386,7 @@ public class K8sSparkClusterApp extends SparkClusterApp {
         List<SparkEventFileSummary> fileSummaries = LsUtils.map(eventFiles, f -> SparkEventFileSummary.parseFileName(f.fileName));
         Map<Integer, SparkEventFileSummary> fileSummariesByNum = MapUtils.toMap(fileSummaries, fs -> fs.fileNum);
 
+        AbstractRemoteFile lastFile = null;
         for (int fileNum = 1; ; fileNum++) {
             SparkEventFileSummary fileSummary = fileSummariesByNum.get(fileNum);
             if (fileSummary == null) {
@@ -384,6 +394,7 @@ public class K8sSparkClusterApp extends SparkClusterApp {
                 break;
             }
             AbstractRemoteFile file = findFile(fileSummary.fileName);
+            lastFile = file;
             try (InputStream fileStream = file.openInputStream()) {
                 var lineReader = fileSummary.streamToLineReader(fileStream);
 
@@ -395,7 +406,135 @@ public class K8sSparkClusterApp extends SparkClusterApp {
             }
         }
 
+        if (lastFile != null) {
+            appSummaryBuilder.lastReadFileName = lastFile.fileName;
+            appSummaryBuilder.lastReadFileLength = lastFile.length();
+        }
         return appSummaryBuilder.build();
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // incremental polling of a still-running app's event log
+
+    /**
+     * Starts polling this app's event log files for newly appended lines, every {@code pollIntervalMillis},
+     * on the given shared scheduler. Idempotent (a second call while already polling is a no-op). Does
+     * nothing if the app is already known to be finished (terminal k8s state, or a persisted/cold-start
+     * summary already shows an ApplicationEnd event).
+     */
+    public synchronized void startPolling(ScheduledExecutorService scheduler, long pollIntervalMillis, long minSaveIntervalMillis) {
+        if (pollScheduledFuture != null) {
+            return; // idempotent - already polling
+        }
+        this.appSummaryMinSaveIntervalMillis = minSaveIntervalMillis;
+
+        if (isTerminalState()) {
+            log.debug("App {} already in terminal k8s state {} - not scheduling polling", appKey, getState());
+            return;
+        }
+        SparkAppSummaryDTO existing = toAppSummaryDTO(); // triggers cold-start build if needed (existing behavior)
+        if (existing.applicationEnd != null) {
+            log.debug("App {} already ended - not scheduling polling", appKey);
+            return;
+        }
+        pollScheduledFuture = scheduler.scheduleWithFixedDelay(
+                this::pollNewEventsSafely, pollIntervalMillis, pollIntervalMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /** Cancels any scheduled polling for this app and flushes+closes the incremental summary builder. */
+    public synchronized void stopPolling() {
+        if (pollScheduledFuture != null) {
+            pollScheduledFuture.cancel(false);
+            pollScheduledFuture = null;
+        }
+        if (pollingSummaryBuilder != null) {
+            flushIfDirty();
+            pollingSummaryBuilder.close();
+            pollingSummaryBuilder = null;
+        }
+    }
+
+    private void pollNewEventsSafely() {
+        try {
+            boolean ended = pollNewEvents();
+            if (ended) {
+                stopPolling();
+            }
+        } catch (Exception ex) {
+            log.warn("App {}: unexpected error during scheduled event-log poll: {}", appKey, ex.getMessage(), ex);
+        }
+    }
+
+    private synchronized boolean pollNewEvents() {
+        if (pollingSummaryBuilder == null) {
+            // NB: unlike LocalSparkApp, the shared k8s history dir is read-only, so there is no
+            // per-app event-summaries NDJSON file to append to here (see buildSummaryFromEventLogs()'s
+            // comment) - the builder is created with a null output stream, same as the cold-start path.
+            var topRetainPolicy = new TopEventSummariesRetainPolicy(cluster.getTopEventSummariesRetainPolicy());
+            pollingSummaryBuilder = new SparkAppSummaryBuilder(clusterName, appName, topRetainPolicy, null);
+
+            this.eventLogTrackerReader = new EventLogTrackerReader(List.of(), pollingSummaryBuilder.getSparkContextTracker());
+            List<AbstractRemoteFile> initialFiles = listEventFiles();
+            String resumeFileName = cachedAppSummary != null ? cachedAppSummary.lastReadFileName : null;
+            long resumeOffset = cachedAppSummary != null ? cachedAppSummary.lastReadFileLength : 0L;
+            eventLogTrackerReader.seekTo(initialFiles, resumeFileName, resumeOffset);
+        }
+
+        List<AbstractRemoteFile> currentFiles = LsUtils.sortBy(listEventFiles(), f -> f.fileName);
+        boolean any;
+        try {
+            any = eventLogTrackerReader.pollNewLines(currentFiles);
+        } catch (IOException ex) {
+            log.warn("App {}: failed reading new event lines: {}", appKey, ex.getMessage(), ex);
+            return isTerminalState();
+        }
+
+        if (any) {
+            AbstractRemoteFile currentFile = currentFiles.isEmpty() ? null : currentFiles.get(
+                    Math.min(eventLogTrackerReader.getCurrentFileIndex(), currentFiles.size() - 1));
+            if (currentFile != null) {
+                pollingSummaryBuilder.lastReadFileName = currentFile.fileName;
+                pollingSummaryBuilder.lastReadFileLength = currentFile.length();
+            }
+            SparkAppSummaryDTO snapshot = pollingSummaryBuilder.buildSnapshot();
+            updateCachedAppSummary(snapshot);
+            summaryDirty = true;
+        }
+
+        flushIfDirty();
+
+        // stop condition: either the event log itself reports ApplicationEnd, or k8s reports a
+        // terminal state (COMPLETED/FAILED/SUBMISSION_FAILED) - whichever comes first. A failed
+        // submission in particular may never produce an ApplicationEnd event at all.
+        return eventLogTrackerReader.hasSeenApplicationEnd() || isTerminalState();
+    }
+
+    /**
+     * Persists the current cachedAppSummary if dirty, throttled by appSummaryMinSaveIntervalMillis,
+     * and only once this app's k8s applicationId + start day are resolvable (persistAppSummary requires
+     * both). Until then, updates stay in-memory only (cachedAppSummary), which is still visible to
+     * callers via toAppSummaryDTO()/listApps().
+     */
+    private void flushIfDirty() {
+        if (!summaryDirty || cachedAppSummary == null || summaryOutputDir == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (cachedAppSummary.lastSaveTimeMillis != 0
+                && (now - cachedAppSummary.lastSaveTimeMillis) < appSummaryMinSaveIntervalMillis) {
+            return;
+        }
+        String sparkApplicationId = getApplicationId();
+        if (sparkApplicationId == null) {
+            return; // not yet known - stay in-memory only for now
+        }
+        LocalDate day = resolveStartDay(cachedAppSummary);
+        if (day == null) {
+            return;
+        }
+        cachedAppSummary.lastSaveTimeMillis = now;
+        K8sSparkAppSummaryStore.write(summaryOutputDir, day, sparkApplicationId, cachedAppSummary);
+        summaryDirty = false;
     }
 
     @Override

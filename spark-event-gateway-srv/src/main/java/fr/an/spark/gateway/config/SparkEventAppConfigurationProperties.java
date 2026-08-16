@@ -33,6 +33,12 @@ public class SparkEventAppConfigurationProperties {
     /** minimum delay (millis) between two persisted writes of a live app's -sparkapp-summary.json while polling. */
     protected long localAppSummaryMinSaveIntervalMillis = 30_000;
 
+    /** how often (millis) K8sSparkClusterApp polls its event log files for newly appended lines. */
+    protected long k8sEventLogPollIntervalMillis = 120_000;
+
+    /** minimum delay (millis) between two persisted writes of a live k8s app's day-partitioned summary while polling. */
+    protected long k8sAppSummaryMinSaveIntervalMillis = 30_000;
+
     public enum SparkClusterType {
         LOCAL,
         K8S
