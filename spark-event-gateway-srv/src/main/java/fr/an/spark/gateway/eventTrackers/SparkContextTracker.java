@@ -105,11 +105,9 @@ public class SparkContextTracker extends SparkEventListener {
     }
 
     private static ExecutorSummaryDTO toExecutorSummaryDTO(ExecutorTracker exec) {
-        String podName = exec.attributes.get("PODNAME");
-        String nodeName = exec.attributes.get("NODENAME");
         return new ExecutorSummaryDTO(exec.executorId, exec.host, //
                 exec.addTime, exec.removeTime, exec.removeReason, //
-                podName, nodeName, //
+                exec.podName, exec.nodeName, //
                 exec.totalTasks, exec.completedTasks, exec.failedTasks, //
                 exec.totalTaskCpuTime, //
                 exec.totalShuffleRead, exec.totalShuffleWrite, //
@@ -299,6 +297,11 @@ public class SparkContextTracker extends SparkEventListener {
         exec.executorLogs = event.executorInfo.logUrls;
         exec.resources = event.executorInfo.resourcesInfo;
         exec.attributes = event.executorInfo.attributes;
+
+        Map<String, String> attributes = (event.executorInfo.attributes != null)? event.executorInfo.attributes : new LinkedHashMap<>();
+        exec.podName = attributes.get("PODNAME");
+        exec.nodeName = attributes.get("NODENAME");
+
         exec.resourceProfileId = rpId;
         appMetrics.sparkListenerExecutorAddedCount++;
         if (summaryCallback != null) {

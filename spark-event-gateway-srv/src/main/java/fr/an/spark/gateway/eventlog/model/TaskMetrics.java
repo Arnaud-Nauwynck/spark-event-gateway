@@ -249,7 +249,19 @@ public class TaskMetrics {
         public String blockId;
 
         @JsonProperty("Status")
-        public String status;
+        public BlockStatus status;
+    }
+
+    @NoArgsConstructor @AllArgsConstructor
+    public static class BlockStatus {
+        @JsonProperty("Storage Level")
+        public RDDInfo.StorageLevel storageLevel;
+
+        @JsonProperty("Memory Size")
+        public long memSize;
+
+        @JsonProperty("Disk Size")
+        public long diskSize;
     }
 
 

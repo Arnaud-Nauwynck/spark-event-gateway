@@ -22,10 +22,13 @@ public class SparkEventFileSummary {
     public final String fileExtension;
 
     public static boolean matchesFileName(String name) {
-        return PATTERN_eventsSpark.matcher(name).matches();
+        return PATTERN_eventsSpark.matcher(name).matches() || "event-log.ndjson".equals(name);
     }
 
     public static SparkEventFileSummary parseFileName(String fileName) {
+        if( "event-log.ndjson".equals(fileName)) {
+            return new SparkEventFileSummary(fileName, 1, "event-log", ".ndjson");
+        }
         Matcher m = PATTERN_eventsSpark.matcher(fileName);
         if (! m.matches()) {
             return null;

@@ -61,8 +61,8 @@ public class SparkApplicationConfigDTO {
     public void fillFromOnEnvironmentUpdate(SparkListenerEnvironmentUpdate event) {
         // this.environmentUpdateEvent = event;
         this.jvmInformation = new LinkedHashMap<>(event.jvmInformation);
-        this.sparkProperties = new LinkedHashMap<>(event.sparkProperties);
-        this.hadoopProperties = new LinkedHashMap<>(event.hadoopProperties);
+        this.sparkProperties = (event.sparkProperties != null)? new LinkedHashMap<>(event.sparkProperties) : new LinkedHashMap<>();
+        this.hadoopProperties = (event.hadoopProperties != null)? new LinkedHashMap<>(event.hadoopProperties): new LinkedHashMap<>();
         this.systemProperties = new LinkedHashMap<>(event.systemProperties);
         this.classpathEntries = new LinkedHashMap<>(event.classpathEntries);
         this.metricsProperties = (event.metricsProperties != null)? new LinkedHashMap<>(event.metricsProperties) : null;

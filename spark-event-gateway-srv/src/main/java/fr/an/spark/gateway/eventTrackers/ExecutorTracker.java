@@ -84,6 +84,10 @@ public class ExecutorTracker {
     public Map<String,String> attributes = new LinkedHashMap<>();
     public Map<String,ResourceInformation> resources = new LinkedHashMap<>();
 
+    // Kubernetes pod name and node name, if available
+    String podName;
+    String nodeName;
+
     // Memory metrics. They may not be recorded (e.g. old event logs) so if totalOnHeap is not
     // initialized, the store will not contain this information.
     public long totalOnHeap = -1L;
