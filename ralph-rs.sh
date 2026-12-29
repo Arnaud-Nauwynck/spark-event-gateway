@@ -43,8 +43,9 @@
 #              $STOP_FILE.$ASSIGNEE stops only this worker
 #   MODELS     models tried in order per bead, space-separated
 #              (default: "haiku sonnet opus")
-#   SHUTDOWN_GRACE whole seconds claude and the processes it started get to exit
-#              after a stop signal before they are killed with SIGKILL (default: 10)
+#   SHUTDOWN_GRACE whole seconds that processes get to exit before they are killed
+#              with SIGKILL (default: 10): claude and what it started after a stop
+#              signal, and what an agent left running after each claude attempt
 #   MAX_CONSECUTIVE_FAILURES abort after this many beads in a row on which every
 #              claude attempt exited non-zero (default: 2)
 #   CLAUDE_ARGS replaces the default claude args (DEFAULT_CLAUDE_ARGS below),
