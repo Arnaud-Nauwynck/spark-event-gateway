@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "spark_event_gateway",
+  "project_id": "bd6b6e63-998a-4061-a9fd-53e986c374be"
+}
