@@ -10,7 +10,8 @@
 # When the bead is closed, or every model has been tried, the loop moves on.
 # If the script itself gets SIGINT, SIGTERM or SIGHUP, it stops the running
 # claude and every process its agents started (builds, forked JVMs, dev servers),
-# and unclaims the current bead with reason "process stopped".
+# and releases the current bead: it is unclaimed with reason "process stopped", or
+# only loses its assignee if the agent had set it to blocked or deferred.
 # If claude itself cannot run (expired login, usage limit, no network, invalid
 # CLAUDE_ARGS, ...), every attempt on every bead fails. So the loop counts the
 # beads in a row whose attempts all exited non-zero without closing the bead, and
@@ -197,9 +198,10 @@ bead_field() {
 # in_progress bead goes back to open with bd unclaim. A bead the agent set to
 # blocked or deferred keeps its status (bd unclaim does not accept it, bd 1.4.0),
 # so only its assignee is cleared. Both forms are compare-and-swap on $ASSIGNEE,
-# so a claim now held by another worker is never clobbered.
+# so a claim now held by another worker is never clobbered. The optional second
+# argument is the reason recorded by bd unclaim.
 release_bead() {
-  local id=$1 status assignee
+  local id=$1 reason=${2:-} status assignee
   if assignee=$(read_assignee "$id") && status=$(bead_field "$id" status) && [[ -n "$status" ]]; then
     [[ "$assignee" == "$ASSIGNEE" ]] || return 0
   else
@@ -208,8 +210,8 @@ release_bead() {
   fi
   case "$status" in
     in_progress)
-      echo "ralph: $id still in_progress, unclaiming."
-      if ! bd unclaim "$id" --if-assignee "$ASSIGNEE" >&2; then
+      echo "ralph: $id still in_progress, unclaiming${reason:+ ($reason)}."
+      if ! bd unclaim "$id" ${reason:+--reason "$reason"} --if-assignee "$ASSIGNEE" >&2; then
         echo "ralph: did not unclaim $id; if $ASSIGNEE still holds it, run: bd unclaim $id --if-assignee $ASSIGNEE" >&2
       fi
       ;;
@@ -334,13 +336,16 @@ stop_agent_processes() {
 }
 
 # On SIGINT/SIGTERM/SIGHUP: stop the running claude agent, release the bead we
-# hold with reason "process stopped", then exit. --if-assignee makes the release
-# a compare-and-swap, so a claim now held by another worker is never clobbered.
+# hold (see release_bead) with reason "process stopped", then exit.
 on_signal() {
   local sig=$1 owner changed
   # Ignore repeated signals while cleaning up. `trap -` would restore the default
   # action, so a second signal would end the script before the bead is released.
   trap '' INT TERM HUP
+  # bd installs its own signal handlers, so it does not inherit the ignored
+  # signals. setsid keeps every bd call made from here on, including those in
+  # release_bead, out of reach of a Ctrl-C typed in the terminal.
+  bd() { setsid --wait bd "$@"; }
   echo "ralph: caught SIG$sig, stopping." >&2
   # Also without a running claude: an earlier agent may have left a process behind.
   if stop_agent_processes && [[ -n "$CLAUDE_PID" ]]; then
@@ -349,19 +354,14 @@ on_signal() {
   if [[ -n "$CURRENT_ID" ]]; then
     # The signal may have arrived before the claim was stored, or during a refused
     # claim: then there is nothing to release. If the bead cannot be read (pipefail
-    # makes bead_field fail), try the unclaim anyway.
+    # makes bead_field fail), let release_bead try anyway.
     if owner=$(bead_field "$CURRENT_ID" assignee) && [[ "$owner" != "$ASSIGNEE" ]]; then
       echo "ralph: $CURRENT_ID is not claimed by $ASSIGNEE, nothing to release." >&2
       CURRENT_ID=""
     fi
   fi
   if [[ -n "$CURRENT_ID" ]]; then
-    echo "ralph: unclaiming $CURRENT_ID (process stopped)." >&2
-    # bd installs its own signal handlers, so it does not inherit the ignored
-    # signals. setsid keeps it out of reach of a Ctrl-C typed in the terminal.
-    if ! setsid --wait bd unclaim "$CURRENT_ID" --reason "process stopped" --if-assignee "$ASSIGNEE" >&2; then
-      echo "ralph: could not unclaim $CURRENT_ID; release it by hand with: bd unclaim $CURRENT_ID" >&2
-    fi
+    release_bead "$CURRENT_ID" "process stopped" >&2
     changed=$(changed_paths "$TREE_BEFORE" "$(tree_snapshot)")
     if [[ -n "$changed" ]]; then
       echo "ralph: $CURRENT_ID left unfinished changes in the tree, review them before the next run:" >&2
