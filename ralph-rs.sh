@@ -128,10 +128,39 @@ done
 # Claim a bead for $ASSIGNEE. --claim is atomic: it sets the assignee to us and
 # status to in_progress. Verify the assignee afterwards: a claim can report
 # success without changing the owner when another worker holds a live claim.
+# If the verification read fails (bd show or jq error), the claim may be ours
+# and would otherwise be leaked, so retry the read once and, if it still fails,
+# release it with a compare-and-swap unclaim (a no-op when another worker holds it).
 claim_bead() {
-  local id=$1
-  bd update "$id" --claim >/dev/null || return 1
-  [[ "$(bead_field "$id" assignee)" == "$ASSIGNEE" ]]
+  local id=$1 owner="" try
+  if ! bd update "$id" --claim >/dev/null; then
+    echo "ralph: bd update --claim failed for $id." >&2
+    return 1
+  fi
+  for try in 1 2; do
+    if owner=$(read_assignee "$id"); then
+      if [[ "$owner" == "$ASSIGNEE" ]]; then
+        return 0
+      fi
+      echo "ralph: $id is held by '${owner:-nobody}', not $ASSIGNEE." >&2
+      return 1
+    fi
+    (( try == 1 )) && sleep 1
+  done
+  echo "ralph: could not read $id to verify the claim; releasing it if still ours." >&2
+  if ! bd unclaim "$id" --reason "claim could not be verified" --if-assignee "$ASSIGNEE" >&2; then
+    echo "ralph: did not unclaim $id; if $ASSIGNEE still holds it, run: bd unclaim $id --if-assignee $ASSIGNEE" >&2
+  fi
+  return 1
+}
+
+# Print the assignee of a bead. Returns non-zero when the bead cannot be read, which
+# is different from an empty assignee (the bead exists but nobody holds it).
+read_assignee() {
+  local json
+  json=$(bd show "$1" --json 2>/dev/null) || return 1
+  # -e also fails when there is no output: an empty or unexpected answer is not a read.
+  jq -er '.data[0] | select(.id) | .assignee // ""' <<<"$json" 2>/dev/null
 }
 
 # Print one field (status, assignee, ...) of a bead. `bd show --json` returns
@@ -289,7 +318,7 @@ for ((i = 1; i <= MAX_ITER; i++)); do
   CURRENT_ID="$id"
   if ! claim_bead "$id"; then
     CURRENT_ID=""
-    echo "ralph: could not claim $id for $ASSIGNEE (held by another worker?), skipping." >&2
+    echo "ralph: could not claim $id for $ASSIGNEE (see reason above), skipping." >&2
     continue
   fi
 
