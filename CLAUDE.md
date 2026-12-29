@@ -123,3 +123,9 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
+
+## Do not rerun `bd setup`
+
+The hooks in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json` are guarded with `if command -v bd ...` so they do nothing when `bd` is not installed. With bd 1.4.0, `bd setup <recipe> --check` does not recognize the guarded commands and reports the hooks missing or stale. Ignore that: running `bd setup claude`, `codex` or `cursor` appends unguarded duplicates, which inject context twice and fail without `bd`.
+
+If it was run anyway, remove the added unguarded entries from those three files (`git diff` shows them).
