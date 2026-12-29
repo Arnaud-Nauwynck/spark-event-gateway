@@ -2,17 +2,17 @@
   "hooks": {
     "postToolUse": [
       {
-        "command": "bd cursor-hook postToolUse"
+        "command": "if command -v bd >/dev/null 2>&1; then bd cursor-hook postToolUse; fi"
       }
     ],
     "preCompact": [
       {
-        "command": "bd cursor-hook preCompact"
+        "command": "if command -v bd >/dev/null 2>&1; then bd cursor-hook preCompact; fi"
       }
     ],
     "sessionStart": [
       {
-        "command": "bd cursor-hook sessionStart"
+        "command": "if command -v bd >/dev/null 2>&1; then bd cursor-hook sessionStart; fi"
       }
     ]
   },
