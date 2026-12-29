@@ -394,6 +394,12 @@ run_claude() {
   CLAUDE_PID=$!
   wait "$CLAUDE_PID" || rc=$?
   CLAUDE_PID=""
+  # claude can exit while processes it started (detached dev servers, daemons)
+  # are still running. They would hold ports or write to target/ during the next
+  # attempt, so stop them now, whatever the exit status.
+  if ! stop_agent_processes; then
+    echo "ralph: processes started by the $model attempt on $id are still running." >&2
+  fi
   return "$rc"
 }
 
