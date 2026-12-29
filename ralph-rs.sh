@@ -3,8 +3,8 @@
 # runs a fresh `claude -p` on it. If the bead is not closed afterwards (claude
 # crashed, or the agent left the bead in progress), the attempt counts as failed
 # and claude is relaunched on the same bead with the next model in MODELS.
-# If the agent exited cleanly and released the bead (it was blocked), the loop
-# does not escalate. Epic beads (issue type "epic", or the label "epic" as a
+# If the agent exited cleanly and released the bead, or set it to blocked or
+# deferred, the loop does not escalate. Epic beads (issue type "epic", or the label "epic" as a
 # manual opt-out) and beads that already have an assignee are never claimed,
 # and each bead is tried at most once per run.
 # When the bead is closed, or every model has been tried, the loop moves on.
@@ -167,6 +167,35 @@ read_assignee() {
 # the issues in .data, so the field is at .data[0].<field>.
 bead_field() {
   bd show "$1" --json 2>/dev/null | jq -r --arg f "$2" '.data[0][$f] // empty'
+}
+
+# Release a bead this worker still holds after no attempt closed it. An
+# in_progress bead goes back to open with bd unclaim. A bead the agent set to
+# blocked or deferred keeps its status (bd unclaim does not accept it, bd 1.4.0),
+# so only its assignee is cleared. Both forms are compare-and-swap on $ASSIGNEE,
+# so a claim now held by another worker is never clobbered.
+release_bead() {
+  local id=$1 status assignee
+  if assignee=$(read_assignee "$id") && status=$(bead_field "$id" status) && [[ -n "$status" ]]; then
+    [[ "$assignee" == "$ASSIGNEE" ]] || return 0
+  else
+    echo "ralph: could not read $id, trying to unclaim it anyway." >&2
+    status=in_progress
+  fi
+  case "$status" in
+    in_progress)
+      echo "ralph: $id still in_progress, unclaiming."
+      if ! bd unclaim "$id" --if-assignee "$ASSIGNEE" >&2; then
+        echo "ralph: did not unclaim $id; if $ASSIGNEE still holds it, run: bd unclaim $id --if-assignee $ASSIGNEE" >&2
+      fi
+      ;;
+    open|blocked|deferred)
+      echo "ralph: $id is $status, clearing assignee $ASSIGNEE."
+      if ! bd update "$id" --if-assignee "$ASSIGNEE" --assignee "" >&2; then
+        echo "ralph: could not clear the assignee of $id; if $ASSIGNEE still holds it, run: bd update $id --if-assignee $ASSIGNEE --assignee \"\"" >&2
+      fi
+      ;;
+  esac
 }
 
 # Print the state of the working tree: the HEAD commit, then "<mode>:<hash><TAB><path>"
@@ -349,28 +378,22 @@ for ((i = 1; i <= MAX_ITER; i++)); do
       closed=1
       break
     fi
-    # A clean exit that released the bead (status back to open) means the agent
-    # deliberately stopped because it is blocked, not that it failed. A stronger
-    # model would hit the same blocker, so do not escalate.
-    if (( rc == 0 )) && [[ "$(bead_field "$id" status)" == "open" ]]; then
-      echo "ralph: $id released as blocked by $model (see its comments); not escalating."
+    # A clean exit that released the bead (status open, or blocked/deferred by the
+    # agent via bd update) means the agent deliberately stopped because it is
+    # blocked, not that it failed. A stronger model would hit the same blocker,
+    # so do not escalate.
+    stopped_status=$(bead_field "$id" status)
+    if (( rc == 0 )) && [[ "$stopped_status" == open || "$stopped_status" == blocked || "$stopped_status" == deferred ]]; then
+      echo "ralph: $id stopped as $stopped_status by $model (see its comments); not escalating."
       break
     fi
     echo "ralph: $id not closed after attempt with $model."
   done
 
   # Safety net: if no attempt closed the bead, release it so it does not stay
-  # stuck in in_progress. Only unclaim when we still hold it, never another
-  # worker's claim.
+  # stuck in in_progress or assigned to this worker after it is gone.
   if (( ! closed )); then
-    status=$(bead_field "$id" status)
-    assignee=$(bead_field "$id" assignee)
-    if [[ "$status" == "in_progress" && "$assignee" == "$ASSIGNEE" ]]; then
-      echo "ralph: $id still in_progress, unclaiming."
-      if ! bd unclaim "$id"; then
-        echo "ralph: could not unclaim $id; release it by hand with: bd unclaim $id" >&2
-      fi
-    fi
+    release_bead "$id"
   fi
   CURRENT_ID=""
 
