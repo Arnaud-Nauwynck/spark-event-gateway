@@ -71,5 +71,7 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
-sync:
-    remote: "git+ssh://git@github.com/Arnaud-Nauwynck/spark-event-gateway.git"
+# Remote sync of beads issues is disabled (owner decision, spark-event-gateway-dfm):
+# issues stay local. To re-enable: bd config unset dolt.local-only, then add a remote.
+dolt:
+    local-only: true
