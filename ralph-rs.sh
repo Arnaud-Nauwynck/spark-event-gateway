@@ -23,6 +23,8 @@
 #   STOP_FILE  create this file to stop cleanly (default: .ralph-stop)
 #   MODELS     models tried in order per bead, space-separated
 #              (default: "haiku sonnet opus")
+#   SHUTDOWN_GRACE whole seconds claude gets to exit after a stop signal
+#              before it is killed with SIGKILL (default: 10)
 #   CLAUDE_ARGS replaces the default claude args (DEFAULT_CLAUDE_ARGS below),
 #               split on whitespace; set it to "" to run claude with no extra args
 
@@ -35,6 +37,12 @@ MAX_ITER="${MAX_ITER:-50}"
 LOG_DIR="${LOG_DIR:-.ralph-logs}"
 STOP_FILE="${STOP_FILE:-.ralph-stop}"
 MODELS="${MODELS:-haiku sonnet opus}"
+SHUTDOWN_GRACE="${SHUTDOWN_GRACE:-10}"
+# Checked here because an arithmetic error in the signal handler would skip the unclaim.
+if [[ ! "$SHUTDOWN_GRACE" =~ ^(0|[1-9][0-9]*)$ ]]; then
+  echo "ralph: SHUTDOWN_GRACE must be a whole number of seconds: $SHUTDOWN_GRACE" >&2
+  exit 1
+fi
 read -r -a MODEL_LIST <<<"$MODELS"
 if (( ${#MODEL_LIST[@]} == 0 )); then
   echo "ralph: MODELS is empty" >&2
@@ -77,7 +85,7 @@ fi
 # --json output is {"data": [...], "schema_version": ...}, so read .data[0].
 export BD_JSON_ENVELOPE=1
 
-for cmd in bd claude jq; do
+for cmd in bd claude jq setsid; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "ralph: missing command: $cmd" >&2; exit 1; }
 done
 
@@ -106,18 +114,32 @@ CLAUDE_PID=""
 # hold with reason "process stopped", then exit. --if-assignee makes the release
 # a compare-and-swap, so a claim now held by another worker is never clobbered.
 on_signal() {
-  local sig=$1
-  trap - INT TERM HUP   # ignore repeated signals while cleaning up
+  local sig=$1 deadline
+  # Ignore repeated signals while cleaning up. `trap -` would restore the default
+  # action, so a second signal would end the script before the bead is released.
+  trap '' INT TERM HUP
   echo "ralph: caught SIG$sig, stopping." >&2
   if [[ -n "$CLAUDE_PID" ]]; then
     # Children first (tool subprocesses such as mvn or npm), then claude itself.
     pkill -TERM -P "$CLAUDE_PID" 2>/dev/null
     kill "$CLAUDE_PID" 2>/dev/null
+    # Signals are ignored now, so do not wait forever for a claude that hangs.
+    deadline=$((SECONDS + SHUTDOWN_GRACE))
+    while kill -0 "$CLAUDE_PID" 2>/dev/null && (( SECONDS < deadline )); do
+      sleep 0.2
+    done
+    if kill -0 "$CLAUDE_PID" 2>/dev/null; then
+      echo "ralph: claude did not stop within ${SHUTDOWN_GRACE}s, killing it." >&2
+      pkill -KILL -P "$CLAUDE_PID" 2>/dev/null
+      kill -KILL "$CLAUDE_PID" 2>/dev/null
+    fi
     wait "$CLAUDE_PID" 2>/dev/null
   fi
   if [[ -n "$CURRENT_ID" ]]; then
     echo "ralph: unclaiming $CURRENT_ID (process stopped)." >&2
-    if ! bd unclaim "$CURRENT_ID" --reason "process stopped" --if-assignee "$ASSIGNEE" >&2; then
+    # bd installs its own signal handlers, so it does not inherit the ignored
+    # signals. setsid keeps it out of reach of a Ctrl-C typed in the terminal.
+    if ! setsid --wait bd unclaim "$CURRENT_ID" --reason "process stopped" --if-assignee "$ASSIGNEE" >&2; then
       echo "ralph: could not unclaim $CURRENT_ID; release it by hand with: bd unclaim $CURRENT_ID" >&2
     fi
   fi
