@@ -4,8 +4,9 @@
 # crashed, or the agent left the bead in progress), the attempt counts as failed
 # and claude is relaunched on the same bead with the next model in MODELS.
 # If the agent exited cleanly and released the bead (it was blocked), the loop
-# does not escalate. Epic beads (label "epic") and beads that already have an
-# assignee are never claimed, and each bead is tried at most once per run.
+# does not escalate. Epic beads (issue type "epic", or the label "epic" as a
+# manual opt-out) and beads that already have an assignee are never claimed,
+# and each bead is tried at most once per run.
 # When the bead is closed, or every model has been tried, the loop moves on.
 # If the script itself gets SIGINT, SIGTERM or SIGHUP, it stops the running
 # claude and unclaims the current bead with reason "process stopped".
@@ -157,10 +158,12 @@ for ((i = 1; i <= MAX_ITER; i++)); do
   fi
 
   # `bd ready --json` returns {"data": [...]}; take the first ready issue that
-  # is not an epic. Epics are umbrella beads (label "epic") that one agent
-  # cannot close in one session, so they are never claimed. --unassigned leaves
+  # is not an epic. Epics are umbrella beads that one agent cannot close in one
+  # session, so they are never claimed. bd stores an epic as issue_type "epic"
+  # (no label), so --exclude-type drops them in bd itself; the jq label check
+  # also drops beads labelled "epic" as a manual opt-out. --unassigned leaves
   # out open beads that still have an assignee: --claim would refuse them.
-  ready=$(bd ready --unassigned --limit 0 --json) || { echo "ralph: bd ready failed" >&2; exit 1; }
+  ready=$(bd ready --unassigned --exclude-type epic --limit 0 --json) || { echo "ralph: bd ready failed" >&2; exit 1; }
   id=$(jq -r --argjson tried "$TRIED" '
     [.data[]
      | select((.labels // []) | index("epic") | not)
