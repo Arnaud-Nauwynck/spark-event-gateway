@@ -107,6 +107,7 @@ bead_field() {
 }
 
 # Bead and claude process currently in flight, read by the signal handler.
+# CURRENT_ID is set before the claim, so the bead may not be ours (yet).
 CURRENT_ID=""
 CLAUDE_PID=""
 
@@ -114,7 +115,7 @@ CLAUDE_PID=""
 # hold with reason "process stopped", then exit. --if-assignee makes the release
 # a compare-and-swap, so a claim now held by another worker is never clobbered.
 on_signal() {
-  local sig=$1 deadline
+  local sig=$1 deadline owner
   # Ignore repeated signals while cleaning up. `trap -` would restore the default
   # action, so a second signal would end the script before the bead is released.
   trap '' INT TERM HUP
@@ -134,6 +135,15 @@ on_signal() {
       kill -KILL "$CLAUDE_PID" 2>/dev/null
     fi
     wait "$CLAUDE_PID" 2>/dev/null
+  fi
+  if [[ -n "$CURRENT_ID" ]]; then
+    # The signal may have arrived before the claim was stored, or during a refused
+    # claim: then there is nothing to release. If the bead cannot be read (pipefail
+    # makes bead_field fail), try the unclaim anyway.
+    if owner=$(bead_field "$CURRENT_ID" assignee) && [[ "$owner" != "$ASSIGNEE" ]]; then
+      echo "ralph: $CURRENT_ID is not claimed by $ASSIGNEE, nothing to release." >&2
+      CURRENT_ID=""
+    fi
   fi
   if [[ -n "$CURRENT_ID" ]]; then
     echo "ralph: unclaiming $CURRENT_ID (process stopped)." >&2
@@ -197,13 +207,16 @@ for ((i = 1; i <= MAX_ITER; i++)); do
 
   TRIED=$(jq -c --arg id "$id" '. + [$id]' <<<"$TRIED")
 
+  # Set before the claim: a signal during claim_bead runs the trap as soon as the
+  # current bd command ends, when the claim may already be stored.
+  CURRENT_ID="$id"
   if ! claim_bead "$id"; then
+    CURRENT_ID=""
     echo "ralph: could not claim $id for $ASSIGNEE (held by another worker?), skipping." >&2
     continue
   fi
 
   echo "== iteration $i/$MAX_ITER: $id"
-  CURRENT_ID="$id"
   closed=0
   for ((a = 0; a < ${#MODEL_LIST[@]}; a++)); do
     model=${MODEL_LIST[a]}
