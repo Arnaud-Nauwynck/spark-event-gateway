@@ -88,22 +88,27 @@ fi
 # records ASSIGNEE as the actor, so claims are attributed to this worker.
 export BEADS_ACTOR="$ASSIGNEE"
 # Default permissions for the headless agents: edit files without prompting,
-# run `bd` (show/close/unclaim) and the build tools, and look things up on the web
-# (some beads need current facts, e.g. licence terms), drive a browser with
-# Playwright (`npx playwright ...`, `npx @playwright/test ...`) for UI beads, and
-# start a local PostgreSQL for the Pg* tests (initdb and pg_ctl from the PostgreSQL 16
-# install). An array, so every rule
-# stays one argument even when it contains a space such as "Bash(git push:*)".
+# run `bd` (show/close/unclaim) and the build tools (mvn, java, pnpm), and look
+# things up on the web (some beads need current facts, e.g. licence terms), and
+# drive a browser with Playwright (`npx playwright ...`, `npx @playwright/test ...`)
+# for UI beads. An array, so every rule stays one argument even when it contains
+# a space such as "Bash(git push:*)".
+# The frontend (spark-event-ui) is managed with pnpm (pnpm-lock.yaml, packageManager
+# in angular.json). pnpm must be on PATH: install it first (e.g. `npm i -g pnpm`
+# or `corepack enable`). npm is deliberately not allowed: `npm install` ignores
+# pnpm-lock.yaml and creates a stray package-lock.json.
+# Headless frontend test: `pnpm test --watch=false --browsers=ChromeHeadless`
+# (the default Karma watch mode never exits). Requires a Chrome/Chromium binary.
 # git is allowed (some beads build fixture repositories), but the plain forms that
 # would commit, push or discard uncommitted work in this repo are denied. Rules
 # match the command prefix, so `git -C <dir> commit` still works for fixture
 # repositories; it is a guard against mistakes, not a sandbox.
 DEFAULT_CLAUDE_ARGS=(
   --permission-mode acceptEdits
-  --allowedTools 'Bash(bd:*)' 'Bash(git:*)' 'Bash(mvn:*)' 'Bash(./mvnw:*)'
-                 'Bash(export JAVA_HOME=*)' 'Bash(JAVA_HOME=*)' 'Bash(java:*)' 'Bash(npm:*)'
+  --allowedTools 'Bash(bd:*)' 'Bash(git:*)' 'Bash(mvn:*)'
+                 'Bash(export JAVA_HOME=*)' 'Bash(JAVA_HOME=*)' 'Bash(java:*)'
+                 'Bash(pnpm:*)'
                  'Bash(npx playwright:*)' 'Bash(npx @playwright/test:*)'
-                 'Bash(/usr/lib/postgresql/16/bin/initdb:*)' 'Bash(/usr/lib/postgresql/16/bin/pg_ctl:*)'
                  WebSearch WebFetch
   --disallowedTools 'Bash(git commit:*)' 'Bash(git push:*)' 'Bash(git reset:*)'
                     'Bash(git clean:*)' 'Bash(git checkout:*)' 'Bash(git switch:*)'
