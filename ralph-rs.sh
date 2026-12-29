@@ -10,6 +10,11 @@
 # When the bead is closed, or every model has been tried, the loop moves on.
 # If the script itself gets SIGINT, SIGTERM or SIGHUP, it stops the running
 # claude and unclaims the current bead with reason "process stopped".
+# If claude itself cannot run (expired login, usage limit, no network, invalid
+# CLAUDE_ARGS, ...), every attempt on every bead fails. So the loop counts the
+# beads in a row whose attempts all exited non-zero without closing the bead, and
+# aborts with exit code 3 when the count reaches MAX_CONSECUTIVE_FAILURES. An
+# attempt that exits 0, or a closed bead, resets the count.
 #
 # Usage (from the repo root):
 #   bash ralph.sh
@@ -25,8 +30,16 @@
 #              (default: "haiku sonnet opus")
 #   SHUTDOWN_GRACE whole seconds claude gets to exit after a stop signal
 #              before it is killed with SIGKILL (default: 10)
+#   MAX_CONSECUTIVE_FAILURES abort after this many beads in a row on which every
+#              claude attempt exited non-zero (default: 2)
 #   CLAUDE_ARGS replaces the default claude args (DEFAULT_CLAUDE_ARGS below),
 #               split on whitespace; set it to "" to run claude with no extra args
+#
+# Exit codes:
+#   0    no untried ready beads left, stop file found, or MAX_ITER reached
+#   1    setup error (missing command, invalid variable) or bd ready failed
+#   3    aborted after MAX_CONSECUTIVE_FAILURES: claude probably cannot run
+#   129, 130, 143  stopped by SIGHUP, SIGINT, SIGTERM
 
 # set -x
 
@@ -41,6 +54,11 @@ SHUTDOWN_GRACE="${SHUTDOWN_GRACE:-10}"
 # Checked here because an arithmetic error in the signal handler would skip the unclaim.
 if [[ ! "$SHUTDOWN_GRACE" =~ ^(0|[1-9][0-9]*)$ ]]; then
   echo "ralph: SHUTDOWN_GRACE must be a whole number of seconds: $SHUTDOWN_GRACE" >&2
+  exit 1
+fi
+MAX_CONSECUTIVE_FAILURES="${MAX_CONSECUTIVE_FAILURES:-2}"
+if [[ ! "$MAX_CONSECUTIVE_FAILURES" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ralph: MAX_CONSECUTIVE_FAILURES must be a positive whole number: $MAX_CONSECUTIVE_FAILURES" >&2
   exit 1
 fi
 read -r -a MODEL_LIST <<<"$MODELS"
@@ -181,6 +199,8 @@ run_claude() {
 # model failed), as a JSON array. They can still be listed by `bd ready`, so they
 # are excluded explicitly: otherwise the first one would be picked forever.
 TRIED='[]'
+# Beads in a row whose claude attempts all exited non-zero.
+CONSECUTIVE_FAILURES=0
 
 for ((i = 1; i <= MAX_ITER; i++)); do
   if [[ -e "$STOP_FILE" ]]; then
@@ -218,6 +238,7 @@ for ((i = 1; i <= MAX_ITER; i++)); do
 
   echo "== iteration $i/$MAX_ITER: $id"
   closed=0
+  any_ok=0   # 1 once an attempt on this bead exits 0
   for ((a = 0; a < ${#MODEL_LIST[@]}; a++)); do
     model=${MODEL_LIST[a]}
     attempt=$((a + 1))
@@ -231,8 +252,11 @@ for ((i = 1; i <= MAX_ITER; i++)); do
     echo "   attempt $attempt/${#MODEL_LIST[@]}: model=$model"
     rc=0
     run_claude "$id" "$model" "$attempt" || rc=$?
-    if (( rc != 0 )); then
-      echo "ralph: claude exited non-zero on $id with $model (log: $LOG_DIR/$id.$model.log)" >&2
+    last_log="$LOG_DIR/$id.$model.log"
+    if (( rc == 0 )); then
+      any_ok=1
+    else
+      echo "ralph: claude exited non-zero on $id with $model (log: $last_log)" >&2
     fi
 
     if [[ "$(bead_field "$id" status)" == "closed" ]]; then
@@ -274,6 +298,17 @@ for ((i = 1; i <= MAX_ITER; i++)); do
     echo "   last comment: $last_comment"
   else
     echo "   last comment: (none)"
+  fi
+
+  # The first attempt always runs, so any_ok=0 means every attempt failed. The
+  # bead was already released above, so aborting here leaves nothing claimed.
+  if (( closed || any_ok )); then
+    CONSECUTIVE_FAILURES=0
+  elif (( ++CONSECUTIVE_FAILURES >= MAX_CONSECUTIVE_FAILURES )); then
+    echo "ralph: aborting: every claude attempt failed on $CONSECUTIVE_FAILURES bead(s) in a row; claude probably cannot run (login, usage limit, network, CLAUDE_ARGS?)." >&2
+    echo "ralph: last lines of $last_log:" >&2
+    tail -n 20 "$last_log" >&2
+    exit 3
   fi
 done
 
