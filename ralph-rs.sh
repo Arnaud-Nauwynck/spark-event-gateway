@@ -9,7 +9,8 @@
 # and each bead is tried at most once per run.
 # When the bead is closed, or every model has been tried, the loop moves on.
 # If the script itself gets SIGINT, SIGTERM or SIGHUP, it stops the running
-# claude and unclaims the current bead with reason "process stopped".
+# claude and every process its agents started (builds, forked JVMs, dev servers),
+# and unclaims the current bead with reason "process stopped".
 # If claude itself cannot run (expired login, usage limit, no network, invalid
 # CLAUDE_ARGS, ...), every attempt on every bead fails. So the loop counts the
 # beads in a row whose attempts all exited non-zero without closing the bead, and
@@ -33,8 +34,8 @@
 #   STOP_FILE  create this file to stop cleanly (default: .ralph-stop)
 #   MODELS     models tried in order per bead, space-separated
 #              (default: "haiku sonnet opus")
-#   SHUTDOWN_GRACE whole seconds claude gets to exit after a stop signal
-#              before it is killed with SIGKILL (default: 10)
+#   SHUTDOWN_GRACE whole seconds claude and the processes it started get to exit
+#              after a stop signal before they are killed with SIGKILL (default: 10)
 #   MAX_CONSECUTIVE_FAILURES abort after this many beads in a row on which every
 #              claude attempt exited non-zero (default: 2)
 #   CLAUDE_ARGS replaces the default claude args (DEFAULT_CLAUDE_ARGS below),
@@ -237,29 +238,89 @@ TREE_BEFORE=""
 CURRENT_ID=""
 CLAUDE_PID=""
 
+# Set as RALPH_RUN_ID in the environment of every claude started by this run, and
+# so inherited by everything the agents start. It identifies those processes even
+# when they left claude's process tree. It is unique, and not exported here, so
+# the script's own commands and other workers never carry it.
+RUN_ID=$(</proc/sys/kernel/random/uuid) || { echo "ralph: could not create a run id" >&2; exit 1; }
+
+# Set PROC_START to the start time of a process, which together with the PID
+# identifies it even if the PID is reused. Returns non-zero if it is gone or a zombie.
+proc_start() {
+  local stat fields
+  { stat=$(<"/proc/$1/stat"); } 2>/dev/null || return 1
+  # The command name (field 2) is in parentheses and may contain anything.
+  read -r -a fields <<<"${stat##*) }"
+  [[ "${fields[0]:-Z}" != [ZX] ]] || return 1
+  PROC_START=${fields[19]}
+}
+
+# Print the PIDs of the processes given as arguments, of all processes tagged with
+# RUN_ID, and of all their descendants. The tag finds processes that were
+# re-parented; the descendants include those that changed their environment.
+agent_pids() {
+  local tagged
+  tagged=$(grep -lzxF -- "RALPH_RUN_ID=$RUN_ID" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3)
+  ps -eo pid=,ppid= | awk -v roots="$* ${tagged//$'\n'/ }" '
+    { children[$2] = children[$2] " " $1 }
+    END {
+      n = split(roots, queue, " ")
+      for (i = 1; i <= n; i++) {
+        if (queue[i] in done) continue
+        done[queue[i]] = 1
+        print queue[i]
+        m = split(children[queue[i]], kids, " ")
+        for (k = 1; k <= m; k++) queue[++n] = kids[k]
+      }
+    }'
+}
+
+# Stop claude and every process the agents of this run started: SIGTERM, then
+# SIGKILL for those left after SHUTDOWN_GRACE. Claude Code runs each tool command
+# in its own session, so signalling claude's children or process group is not
+# enough. The search is repeated because processes can start others meanwhile.
+stop_agent_processes() {
+  local -A found=()   # PID -> start time of the agent processes still alive
+  local pid claude_job fresh deadline=$((SECONDS + SHUTDOWN_GRACE)) killing=0
+  while true; do
+    for pid in "${!found[@]}"; do
+      proc_start "$pid" && [[ "$PROC_START" == "${found[$pid]}" ]] || unset "found[$pid]"
+    done
+    fresh=()
+    # `jobs` also lists a claude whose PID is not stored in CLAUDE_PID yet.
+    claude_job=$(jobs -pr)
+    for pid in $(agent_pids $claude_job "${!found[@]}"); do
+      proc_start "$pid" || continue
+      [[ -n "${found[$pid]:-}" ]] || fresh+=("$pid")
+      found[$pid]=$PROC_START
+    done
+    (( ${#found[@]} )) || return 0
+    (( ${#fresh[@]} )) && kill -TERM "${fresh[@]}" 2>/dev/null
+    if (( SECONDS >= deadline )); then
+      if (( killing )); then
+        echo "ralph: could not stop these agent processes: ${!found[*]}" >&2
+        return 1
+      fi
+      echo "ralph: ${#found[@]} agent process(es) did not stop within ${SHUTDOWN_GRACE}s, killing them." >&2
+      killing=1
+      deadline=$((SECONDS + 5))
+    fi
+    (( killing )) && kill -KILL "${!found[@]}" 2>/dev/null
+    sleep 0.2
+  done
+}
+
 # On SIGINT/SIGTERM/SIGHUP: stop the running claude agent, release the bead we
 # hold with reason "process stopped", then exit. --if-assignee makes the release
 # a compare-and-swap, so a claim now held by another worker is never clobbered.
 on_signal() {
-  local sig=$1 deadline owner changed
+  local sig=$1 owner changed
   # Ignore repeated signals while cleaning up. `trap -` would restore the default
   # action, so a second signal would end the script before the bead is released.
   trap '' INT TERM HUP
   echo "ralph: caught SIG$sig, stopping." >&2
-  if [[ -n "$CLAUDE_PID" ]]; then
-    # Children first (tool subprocesses such as mvn or npm), then claude itself.
-    pkill -TERM -P "$CLAUDE_PID" 2>/dev/null
-    kill "$CLAUDE_PID" 2>/dev/null
-    # Signals are ignored now, so do not wait forever for a claude that hangs.
-    deadline=$((SECONDS + SHUTDOWN_GRACE))
-    while kill -0 "$CLAUDE_PID" 2>/dev/null && (( SECONDS < deadline )); do
-      sleep 0.2
-    done
-    if kill -0 "$CLAUDE_PID" 2>/dev/null; then
-      echo "ralph: claude did not stop within ${SHUTDOWN_GRACE}s, killing it." >&2
-      pkill -KILL -P "$CLAUDE_PID" 2>/dev/null
-      kill -KILL "$CLAUDE_PID" 2>/dev/null
-    fi
+  # Also without a running claude: an earlier agent may have left a process behind.
+  if stop_agent_processes && [[ -n "$CLAUDE_PID" ]]; then
     wait "$CLAUDE_PID" 2>/dev/null
   fi
   if [[ -n "$CURRENT_ID" ]]; then
@@ -301,7 +362,7 @@ run_claude() {
   local prompt="Work on bead $id. You ($ASSIGNEE) have already claimed it: the assignee shown by bd show is you, so this is not another worker's claim. Run 'bd show $id' for the details. Implement it and run the relevant tests. Do not commit, push or discard changes in this repository. If the bead needs throwaway fixture repositories, always run git on them as 'git -C <dir> ...' (plain git commit, push, reset, clean, checkout, switch, restore and stash are denied). When it is done: run 'git status --short' to list the files you modified; run: bd comments add $id '<summary of the work, then the list of modified files>'; then run: bd close $id --reason '<one-line summary>'. If you cannot finish it, run: bd comments add $id '<why it could not be finished>', then run: bd unclaim $id and stop.$retry_note"
   local log="$LOG_DIR/$id.$model.log" rc=0
 
-  claude -p "$prompt" --model "$model" "${CLAUDE_ARGS_LIST[@]}" --output-format text > "$log" 2>&1 &
+  RALPH_RUN_ID="$RUN_ID" claude -p "$prompt" --model "$model" "${CLAUDE_ARGS_LIST[@]}" --output-format text > "$log" 2>&1 &
   CLAUDE_PID=$!
   wait "$CLAUDE_PID" || rc=$?
   CLAUDE_PID=""
