@@ -22,6 +22,13 @@
 # them, then start the loop again. Changes made before the bead started do not
 # count. Edits made in the same checkout by anyone else while the bead runs do.
 #
+# Stopping cleanly (a worker always finishes its current bead first):
+#   touch .ralph-stop             stops every worker. No worker deletes the file,
+#                                 so remove it before the next start.
+#   touch .ralph-stop.<ASSIGNEE>  stops only that worker, which deletes the file
+#                                 when it exits.
+# The loop refuses to start while either file is left over from an earlier run.
+#
 # Usage (from the repo root):
 #   bash ralph.sh
 #   ASSIGNEE=worker-1 MAX_ITER=10 bash ralph.sh
@@ -31,7 +38,8 @@
 #   ASSIGNEE   name recorded on claimed beads   (default: ralph-<pid>)
 #   MAX_ITER   maximum number of iterations      (default: 50)
 #   LOG_DIR    where per-bead claude logs go     (default: .ralph-logs)
-#   STOP_FILE  create this file to stop cleanly (default: .ralph-stop)
+#   STOP_FILE  file that stops every worker      (default: .ralph-stop)
+#              $STOP_FILE.$ASSIGNEE stops only this worker
 #   MODELS     models tried in order per bead, space-separated
 #              (default: "haiku sonnet opus")
 #   SHUTDOWN_GRACE whole seconds claude and the processes it started get to exit
@@ -43,7 +51,8 @@
 #
 # Exit codes:
 #   0    no untried ready beads left, stop file found, or MAX_ITER reached
-#   1    setup error (missing command, invalid variable) or bd ready failed
+#   1    setup error (missing command, invalid variable, old stop file) or
+#        bd ready failed
 #   3    aborted after MAX_CONSECUTIVE_FAILURES: claude probably cannot run
 #   4    aborted because a bead that was not closed left changes in the tree
 #   129, 130, 143  stopped by SIGHUP, SIGINT, SIGTERM
@@ -56,6 +65,7 @@ ASSIGNEE="${ASSIGNEE:-ralph-$$}"
 MAX_ITER="${MAX_ITER:-50}"
 LOG_DIR="${LOG_DIR:-.ralph-logs}"
 STOP_FILE="${STOP_FILE:-.ralph-stop}"
+WORKER_STOP_FILE="$STOP_FILE.$ASSIGNEE"
 MODELS="${MODELS:-haiku sonnet opus}"
 SHUTDOWN_GRACE="${SHUTDOWN_GRACE:-10}"
 # Checked here because an arithmetic error in the signal handler would skip the unclaim.
@@ -116,6 +126,17 @@ done
 
 REPO_ROOT=$(git rev-parse --show-toplevel) || { echo "ralph: not in a git working tree" >&2; exit 1; }
 
+# A stop file that exists already is left over from an earlier run. Stopping for it
+# would look like a normal end of the run, so fail before anything is claimed.
+for path in "$STOP_FILE" "$WORKER_STOP_FILE"; do
+  if [[ -e "$path" ]]; then
+    echo "ralph: not starting: stop file $path already exists. Remove it, then start again: rm '$path'" >&2
+    exit 1
+  fi
+done
+# From here on this worker owns its own stop file, whatever makes it exit.
+trap 'rm -f -- "$WORKER_STOP_FILE"' EXIT
+
 mkdir -p "$LOG_DIR"
 
 # Files written by the loop and by bd, not by the agents: tree_snapshot skips them.
@@ -125,6 +146,8 @@ for path in "$LOG_DIR" "$STOP_FILE"; do
   path=$(realpath -m --relative-to="$REPO_ROOT" -- "$path")
   [[ "$path" == . || "$path" == .. || "$path" == ../* ]] || SNAPSHOT_PATHS+=(":(exclude,literal)$path")
 done
+# The stop files of all workers ($path is still STOP_FILE).
+[[ "$path" == ../* ]] || SNAPSHOT_PATHS+=(":(exclude,glob)$path.*")
 
 # Claim a bead for $ASSIGNEE. --claim is atomic: it sets the assignee to us and
 # status to in_progress. Verify the assignee afterwards: a claim can report
@@ -378,8 +401,11 @@ CONSECUTIVE_FAILURES=0
 
 for ((i = 1; i <= MAX_ITER; i++)); do
   if [[ -e "$STOP_FILE" ]]; then
-    echo "ralph: stop file $STOP_FILE found, stopping."
-    rm -f "$STOP_FILE"
+    echo "ralph: stop file $STOP_FILE found, stopping. It is kept so that every worker stops: remove it before the next start."
+    exit 0
+  fi
+  if [[ -e "$WORKER_STOP_FILE" ]]; then
+    echo "ralph: stop file $WORKER_STOP_FILE found, stopping this worker."
     exit 0
   fi
 

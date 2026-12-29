@@ -7,6 +7,9 @@ node_modules/
 *.idea
 *.iml
 
+# ralph stop files (ralph-rs.sh): .ralph-stop and .ralph-stop.<ASSIGNEE>
+.ralph-stop*
+
 # Beads / Dolt files (added by bd init)
 .dolt/
 .beads-credential-key
