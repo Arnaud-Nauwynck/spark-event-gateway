@@ -15,6 +15,11 @@
 # beads in a row whose attempts all exited non-zero without closing the bead, and
 # aborts with exit code 3 when the count reaches MAX_CONSECUTIVE_FAILURES. An
 # attempt that exits 0, or a closed bead, resets the count.
+# Agents cannot commit or discard changes, so a bead that is not closed can leave
+# partial edits that the next agent would start from. When that happens the loop
+# keeps the edits, lists the changed files and aborts with exit code 4: review
+# them, then start the loop again. Changes made before the bead started do not
+# count. Edits made in the same checkout by anyone else while the bead runs do.
 #
 # Usage (from the repo root):
 #   bash ralph.sh
@@ -39,6 +44,7 @@
 #   0    no untried ready beads left, stop file found, or MAX_ITER reached
 #   1    setup error (missing command, invalid variable) or bd ready failed
 #   3    aborted after MAX_CONSECUTIVE_FAILURES: claude probably cannot run
+#   4    aborted because a bead that was not closed left changes in the tree
 #   129, 130, 143  stopped by SIGHUP, SIGINT, SIGTERM
 
 # set -x
@@ -103,11 +109,21 @@ fi
 # --json output is {"data": [...], "schema_version": ...}, so read .data[0].
 export BD_JSON_ENVELOPE=1
 
-for cmd in bd claude jq setsid; do
+for cmd in bd claude git jq setsid; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "ralph: missing command: $cmd" >&2; exit 1; }
 done
 
+REPO_ROOT=$(git rev-parse --show-toplevel) || { echo "ralph: not in a git working tree" >&2; exit 1; }
+
 mkdir -p "$LOG_DIR"
+
+# Files written by the loop and by bd, not by the agents: tree_snapshot skips them.
+# A path outside the repository needs no exclusion (git would reject it).
+SNAPSHOT_PATHS=(. ':(exclude,glob).beads/*.jsonl')
+for path in "$LOG_DIR" "$STOP_FILE"; do
+  path=$(realpath -m --relative-to="$REPO_ROOT" -- "$path")
+  [[ "$path" == . || "$path" == .. || "$path" == ../* ]] || SNAPSHOT_PATHS+=(":(exclude,literal)$path")
+done
 
 # Claim a bead for $ASSIGNEE. --claim is atomic: it sets the assignee to us and
 # status to in_progress. Verify the assignee afterwards: a claim can report
@@ -124,6 +140,40 @@ bead_field() {
   bd show "$1" --json 2>/dev/null | jq -r --arg f "$2" '.data[0][$f] // empty'
 }
 
+# Print the state of the working tree: the HEAD commit, then "<mode>:<hash><TAB><path>"
+# for each file that differs from HEAD or is untracked (not ignored). The content
+# is hashed because a file that was already changed can be changed further, which
+# `git status` does not show. Returns non-zero when git fails.
+tree_snapshot() {
+  local head base file state
+  head=$(git -C "$REPO_ROOT" rev-parse -q --verify HEAD) || head=""
+  base=${head:-$(git -C "$REPO_ROOT" hash-object -t tree /dev/null)}   # no commit yet: empty tree
+  printf '%s\t%s\n' "$base" "(HEAD commit)"
+  {
+    git -C "$REPO_ROOT" --no-optional-locks diff --name-only --no-renames -z "$base" -- "${SNAPSHOT_PATHS[@]}" &&
+    git -C "$REPO_ROOT" ls-files --others --exclude-standard -z -- "${SNAPSHOT_PATHS[@]}"
+  } | sort -zu | while IFS= read -r -d '' file; do
+    if [[ -L "$REPO_ROOT/$file" ]]; then
+      state="link:$(readlink -- "$REPO_ROOT/$file")"
+    elif [[ -f "$REPO_ROOT/$file" ]]; then
+      state="$(stat -c %a -- "$REPO_ROOT/$file"):$(sha256sum <"$REPO_ROOT/$file")"
+    elif [[ -d "$REPO_ROOT/$file" ]]; then
+      state="directory"   # a nested git repository: its content is not compared
+    else
+      state="deleted"
+    fi
+    printf '%s\t%s\n' "$state" "$file"
+  done
+}
+
+# Print the paths whose state differs between two snapshots, one per line.
+changed_paths() {
+  diff <(printf '%s\n' "$1") <(printf '%s\n' "$2") | sed -n 's/^[<>] [^\t]*\t//p' | sort -u
+}
+
+# Tree state before the current bead, read by the signal handler too.
+TREE_BEFORE=""
+
 # Bead and claude process currently in flight, read by the signal handler.
 # CURRENT_ID is set before the claim, so the bead may not be ours (yet).
 CURRENT_ID=""
@@ -133,7 +183,7 @@ CLAUDE_PID=""
 # hold with reason "process stopped", then exit. --if-assignee makes the release
 # a compare-and-swap, so a claim now held by another worker is never clobbered.
 on_signal() {
-  local sig=$1 deadline owner
+  local sig=$1 deadline owner changed
   # Ignore repeated signals while cleaning up. `trap -` would restore the default
   # action, so a second signal would end the script before the bead is released.
   trap '' INT TERM HUP
@@ -169,6 +219,11 @@ on_signal() {
     # signals. setsid keeps it out of reach of a Ctrl-C typed in the terminal.
     if ! setsid --wait bd unclaim "$CURRENT_ID" --reason "process stopped" --if-assignee "$ASSIGNEE" >&2; then
       echo "ralph: could not unclaim $CURRENT_ID; release it by hand with: bd unclaim $CURRENT_ID" >&2
+    fi
+    changed=$(changed_paths "$TREE_BEFORE" "$(tree_snapshot)")
+    if [[ -n "$changed" ]]; then
+      echo "ralph: $CURRENT_ID left unfinished changes in the tree, review them before the next run:" >&2
+      sed 's/^/  /' <<<"$changed" >&2
     fi
   fi
   case "$sig" in INT) exit 130 ;; TERM) exit 143 ;; HUP) exit 129 ;; esac
@@ -226,6 +281,8 @@ for ((i = 1; i <= MAX_ITER; i++)); do
   fi
 
   TRIED=$(jq -c --arg id "$id" '. + [$id]' <<<"$TRIED")
+
+  TREE_BEFORE=$(tree_snapshot) || { echo "ralph: could not read the state of the git tree" >&2; exit 1; }
 
   # Set before the claim: a signal during claim_bead runs the trap as soon as the
   # current bd command ends, when the claim may already be stored.
@@ -298,6 +355,17 @@ for ((i = 1; i <= MAX_ITER; i++)); do
     echo "   last comment: $last_comment"
   else
     echo "   last comment: (none)"
+  fi
+
+  # Do not start another bead on top of partial edits. final_status is checked too,
+  # in case reading the status failed right after the attempt that closed the bead.
+  if (( ! closed )) && [[ "$final_status" != closed ]]; then
+    changed=$(changed_paths "$TREE_BEFORE" "$(tree_snapshot)")
+    if [[ -n "$changed" ]]; then
+      echo "ralph: aborting: $id was not closed and left changes in the tree. Review them, then start the loop again:" >&2
+      sed 's/^/  /' <<<"$changed" >&2
+      exit 4
+    fi
   fi
 
   # The first attempt always runs, so any_ok=0 means every attempt failed. The
